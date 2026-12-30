@@ -173,7 +173,38 @@ for(const el of $('art').querySelectorAll('input[type=range]')){
  el.oninput=()=>out.value=el.value;
 }
 
-// Store design choices independently of the location, user layer and underlying data.
+// Location is opt-in. Never serialise imported layers or fetched tile data.
+function checkedView(v,kind){
+ const within=(x,min,max)=>Number.isFinite(x)&&x>=min&&x<=max;
+ if(kind>1||!v||!within(v.lat,-85,85)||!within(v.lon,-180,180)||!within(v.km,1,3000)||
+    !within(v.zoom,.6,12)||![v.panX,v.panY].every(x=>within(x,-100,100)))throw Error('Invalid template framing.');
+ const {lat,lon,km,zoom,panX,panY}=v;
+ const view={lat,lon,km,zoom,panX,panY};
+ for(const [key,max] of Object.entries({place:160,title:44,subtitle:68,local:45})){
+  if(typeof v[key]!=='string'||v[key].length>max)throw Error('Invalid template lettering.');
+  view[key]=v[key];
+ }
+ if(v.builtin){
+  const area=areaTemplates.areas[v.builtin];
+  if(!areaTemplates.styles[kind].some(e=>e.place===v.builtin)||area.lat!==lat||area.lon!==lon||area.km!==km)throw Error('Invalid template area.');
+  view.builtin=v.builtin;
+ }
+ return view;
+}
+function describeView(v){
+ return [v.place,v.lat+'°, '+v.lon+'°',v.km+' km',Number(v.zoom.toFixed(3))+'× zoom',v.title,v.subtitle,v.local].filter(Boolean).join(' · ');
+}
+function captureView(){
+ const {name,lat,lon,km,builtin}=currentPlace;
+ return {place:name,lat,lon,km,builtin,zoom,panX,panY,title:val('artName'),subtitle:val('subtitle'),local:val('localTitle')};
+}
+function updateViewSummary(){
+ const on=mode<2&&checked('saveView')&&currentPlace;
+ $('viewSummary').hidden=!on;
+ $('saveDesign').textContent=on?'Save template':'Save style';
+ if(on)setText('viewSummary','Current poster · '+describeView(captureView())+' · Imported map layers are excluded.');
+}
+$('saveView').onchange=updateViewSummary;
 const styleKey='jg-poster-styles-v1',kinds=['City streets','Ridgelines','Rivers','3D population'];
 const common='layout fontArt fontSub fontCoord fontLocal fontCredit coordFormat letterSize caption showCoords showLocal edgeMap fadeOpacity fadeReach ratio widthPx heightPx aPaper margin vignette'.split(' ');
 const specific=['water parks rails paths blocks','ridgeLook bearing pen smooth dry inset','riverView streams wide glow','tilt lift gap gridN sun altitude hexagons shadows ground'].map(s=>['strength','detail',...s.split(' ')]);
@@ -199,11 +230,11 @@ function checkDesign(raw){
   }
  }
  const palette={name:String(raw.palette.name).slice(0,100),values,names:values.map((_,i)=>String(raw.palette.names?.[i]||'').slice(0,80))};
- return {name:raw.name.trim().slice(0,80),kind:raw.kind,version:1,palette,layers,settings};
+ return {name:raw.name.trim().slice(0,80),kind:raw.kind,version:1,palette,layers,settings,...(raw.view===undefined?{}:{view:checkedView(raw.view,raw.kind)})};
 }
 function captureDesign(name){
  const settings=Object.fromEntries([...common,...specific[mode]].map(id=>[id,fieldValue($(id))]));
- return checkDesign({name,version:1,kind:mode,settings,palette:picked(),layers:assignment()});
+ return checkDesign({name,version:1,kind:mode,settings,palette:picked(),layers:assignment(),view:mode<2&&checked("saveView")?captureView():undefined});
 }
 // Public styles are read-only snapshots. Only the reviewed selection leaves this browser.
 let publishedDesigns=[];
@@ -228,9 +259,9 @@ function renderDesigns(index=-1){
  for(const [name,items,prefix] of [['My saved styles',designs,''],['Published map styles',publishedDesigns,'public:']]){
   if(!items.length)continue;
   const group=document.createElement('optgroup');group.label=name;
-  items.forEach((d,i)=>group.append(new Option(d.name+' · '+kinds[d.kind],prefix+i)));list.append(group);
+  items.forEach((d,i)=>group.append(new Option(d.name+' · '+kinds[d.kind]+(d.view?' template · '+d.view.place:''),prefix+i)));list.append(group);
  }
- list.value=index===-1?'':String(index);list.onchange();
+ list.value=index===-1?'':String(index);list.onchange();renderAreas(mode);
 }
 async function refreshDesigns(){
  const url=(location.protocol==='file:'?'https://jess-godfrey.github.io/colour-and-cartography-studio/':'./')+'published-map-styles.json';
@@ -254,7 +285,7 @@ $('publishDesigns').onclick=()=>{
   const line=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span'),strip=document.createElement('span');
   const done=publishedDesigns.some(p=>JSON.stringify(p)===JSON.stringify(d));
   input.type='checkbox';input.value=i;input.disabled=done;
-  name.textContent=d.name+' · '+kinds[d.kind]+(done?' · Published':'');
+  name.textContent=d.name+' · '+kinds[d.kind]+(d.view?' template · '+d.view.place:'')+(done?' · Published':'');
   strip.className='batchColours';
   for(const colour of d.layers){const swatch=document.createElement('i');swatch.style.background=colour;strip.append(swatch)}
   input.onchange=()=>{$('batchReview').hidden=true;$('reviewMapBatch').disabled=!list.querySelector('input:checked')};
@@ -269,7 +300,7 @@ $('reviewMapBatch').onclick=()=>{
  const filename='map_'+Date.now()+'_'+crypto.randomUUID().slice(0,8)+'.json';
  const body=JSON.stringify({mapStyles});
  const url=mapRepo+'new/main/_data/map_styles?filename='+filename+'&value='+encodeURIComponent(body);
- setText('mapBatchNames',mapStyles.map(d=>d.name).join(' · '));
+ setText('mapBatchNames',mapStyles.map(d=>d.name+(d.view?' — Public location and text · '+describeView(d.view):' · Design only')).join(' / '));
  setText('mapBatchJSON',JSON.stringify({mapStyles},null,2));
  setText('mapBatchFile',filename);
  $('openMapDraft').hidden=url.length>7000;
@@ -290,9 +321,15 @@ function storeDesigns(next,index){
 }
 function saveDesign(d){
  const i=designs.findIndex(x=>x.name.toLowerCase()===d.name.toLowerCase()),next=designs.slice();
- if(i>=0&&!confirm('Replace the saved style “'+designs[i].name+'”?'))return;
+ if(i>=0){
+  const message=designs[i].view&&!d.view?'Replace “'+designs[i].name+'” with a design only? This removes the saved location, framing and poster text.':'Replace the saved '+(designs[i].view?'template':'style')+' “'+designs[i].name+'”?';
+  if(!confirm(message))return;
+ }
  const index=i<0?next.length:i;next[index]=d;
- if(storeDesigns(next,index))notice('Saved “'+d.name+'” in this browser. Load a location and choose Apply.');
+ if(storeDesigns(next,index)){
+  $('saveView').checked=false;updateViewSummary();
+  notice(d.view?'Saved in Area templates · '+describeView(d.view):'Saved design only. Apply keeps your current location.');
+ }
 }
 $('designList').onchange=()=>{
  const none=val('designList')==='';
@@ -300,13 +337,40 @@ $('designList').onchange=()=>{
  const shared=val('designList').startsWith('public:');
  $('removeDesign').disabled=none||shared;
  $('designName').value=none?'':selectedDesign().name;
- notice(none?'Save the design without the location or title text.':'Apply keeps your current location, zoom and title text.');
+ const view=selectedDesign()?.view;
+ $('styleOnly').hidden=!view;
+ notice(view?'Apply restores '+describeView(view):none?'Tick the location option to create an area template.':'Apply keeps your current location, zoom and title text.');
 };
 $('saveDesign').onclick=()=>{
  const name=val('designName').trim();if(!name){notice('Give your style a name.');$('designName').focus();return}
+ if(mode<2&&checked('saveView')&&$('locate').disabled)return notice('Wait for the map to load before saving a template.');
  try{saveDesign(captureDesign(name))}catch(e){notice(e.message)}
 };
-$('applyDesign').onclick=()=>applyDesign(selectedDesign());
+$('applyDesign').onclick=()=>openTemplate(selectedDesign());
+$('styleOnly').onclick=()=>applyDesign(selectedDesign());
+async function openTemplate(d){
+ if(!d)return;
+ if(!d.view)return applyDesign(d);
+ const v=d.view;
+ if(mode!==d.kind)choose(d.kind);
+ const matching=[...$('areaChoice').options].find(o=>o.design===d);
+ if(matching)matching.selected=true;
+ const area=v.builtin?areaTemplates.areas[v.builtin]:null;
+ const previous=currentPlace;
+ if(area&&!area.tiles)example();
+ else if(!await loadLocation(area||{...v,name:v.place,area:v.subtitle})){
+  if(mode===d.kind&&previous===currentPlace&&!$('locate').disabled){
+   selectPlace(previous);$('place').value=previous.name;$('km').value=previous.km;
+   notice('Could not load this template. Check your connection and try again.');
+  }
+  return;
+ }
+ showPlace(v.place,v.lat,v.lon,v.km,v.builtin);
+ $('artName').value=v.title;$('subtitle').value=v.subtitle;$('localTitle').value=v.local;
+ $('overlay').checked=false;
+ zoom=v.zoom;panX=v.panX;panY=v.panY;
+ await applyDesign(d);
+}
 async function applyDesign(d){
  if(!d)return;
  for(const id of [...common,...(d.kind===mode?specific[mode]:[])]){
@@ -366,8 +430,8 @@ function matches(raw){
  return [...exact,...near,...other].slice(0,40);
 }
 let currentPlace=null,centre=[];
-function showPlace(name,lat,lon){
- currentPlace={name,lat,lon,area:$('subtitle').value};centre=[lat,lon];
+function showPlace(name,lat,lon,km,builtin){
+ currentPlace={name,lat,lon,km,builtin,area:$('subtitle').value};centre=[lat,lon];
  $('place').value=name;$('cityList').replaceChildren();
 }
 function formatCoord(value,i){
@@ -415,7 +479,7 @@ function example(){
  const [name,lat,lon]=mode?['Everest',27.988,86.925]:['Brisbane',-27.47,153.026];
  $('artName').value=name;$('place').value='';$('alat').value=lat;$('alon').value=lon;
 
- $('km').value=mode?69:3.56;$('subtitle').value=mode?'Nepal · China':'Australia';showPlace(name,lat,lon);$('localTitle').value='';
+ $('km').value=mode?69:3.56;$('subtitle').value=mode?'Nepal · China':'Australia';showPlace(name,lat,lon,num('km'),name);$('localTitle').value='';
  draw();
 }
 function choose(i){
@@ -456,12 +520,12 @@ async function loadLocation(area){
  const [x,y]=coords(lat,lon,z),left=Math.floor(x-.5),top=Math.floor(y-.5);
  try{
   const fetchTile=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(18000)});if(!r.ok)throw Error('Tile unavailable');return r};
-  const template=area?'':mode===0?(await (await fetchTile('https://tiles.openfreemap.org/planet')).json()).tiles[0]:'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
-  if(!area&&!template.startsWith(mode===0?'https://tiles.openfreemap.org/':'https://s3.amazonaws.com/'))throw Error();
+  const template=area?.tiles?'':mode===0?(await (await fetchTile('https://tiles.openfreemap.org/planet')).json()).tiles[0]:'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+  if(!area?.tiles&&!template.startsWith(mode===0?'https://tiles.openfreemap.org/':'https://s3.amazonaws.com/'))throw Error();
   const tmp=document.createElement('canvas');tmp.width=tmp.height=512;const ctx=tmp.getContext('2d');
   const pieces=await Promise.all([0,1,2,3].map(async i=>{
    const a=i%2,b=Math.floor(i/2),n=2**z;
-   const r=area?new Response(Uint8Array.from(atob(area.tiles[i]),c=>c.charCodeAt(0))):await fetchTile(template.replace('{z}',z).replace('{x}',(left+a+n)%n).replace('{y}',top+b));
+   const r=area?.tiles?new Response(Uint8Array.from(atob(area.tiles[i]),c=>c.charCodeAt(0))):await fetchTile(template.replace('{z}',z).replace('{x}',(left+a+n)%n).replace('{y}',top+b));
    if(token!==serial)return [];
    if(!mode)return streets(new Uint8Array(await r.arrayBuffer()),a,b);
    const bitmap=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'});ctx.drawImage(bitmap,a*256,b*256);bitmap.close();return [];
@@ -477,7 +541,7 @@ async function loadLocation(area){
    terrain=Array.from({length:65536},(_,i)=>pixels[4*i]*256+pixels[4*i+1]-32768);
   }
   fitView();$('localTitle').value='';$('subtitle').value=hit?.area||'';
-  $('artName').value=hit?.name||(mode?'Ridgelines':'City streets');$('localTitle').value=area?.local||'';showPlace(hit?.name||lat+', '+lon,lat,lon);draw();return true;
+  $('artName').value=hit?.name||(mode?'Ridgelines':'City streets');$('localTitle').value=area?.local||'';showPlace(hit?.name||lat+', '+lon,lat,lon,km,area?.tiles?area.name:undefined);draw();return true;
  }catch{if(token===serial)status('Could not load online tiles. The previous poster is unchanged. Try Example for offline data.')}
  finally{if(token===serial)$('locate').disabled=false}
 };
@@ -548,8 +612,32 @@ const spots=[
  [['Paris',48.86,2.35,12,'France'],['Tokyo',35.681,139.767,14,'Japan','東京'],['Venice',45.438,12.335,4,'Italy','Venezia'],['Melbourne',-37.815,144.96,10,'Australia'],['Dubai',25.2,55.27,18,'UAE','دبي']],
  [['Mount Fuji',35.36,138.73,42,'Japan','富士山'],['Grand Canyon',36.09,-112.11,100,'Arizona'],['Alps',45.83,6.86,170,'Europe'],['Kilimanjaro',-3.07,37.35,80,'Tanzania'],['Iceland',64.97,-19.02,550,'North Atlantic']]
 ];
+function renderAreas(i){
+ if(i>1)return;
+ const list=$('areaChoice'),prior=list.value;
+ list.replaceChildren();
+ for(const [label,entries] of [['Built-in',areaTemplates.styles[i].map(e=>e.style)],['My templates',designs],['Published templates',publishedDesigns]]){
+  const group=document.createElement('optgroup');group.label=label;
+  entries.forEach((d,n)=>{
+   if(label!=='Built-in'&&(!d.view||d.kind!==i))return;
+   const option=new Option(d.name,label+' · '+d.name);
+   if(d.view)option.design=d;
+   else option.builtIndex=n;
+   group.append(option);
+  });
+  if(group.children.length)list.append(group);
+ }
+ if([...list.options].some(o=>o.value===prior))list.value=prior;
+}
 $('loadArea').onclick=async()=>{
- const entry=areaTemplates.styles[mode][idx('areaChoice')];
+ const option=$('areaChoice').selectedOptions[0];
+ if(option.design){
+  const d=option.design;
+  $('designList').value=designs.includes(d)?String(designs.indexOf(d)):'public:'+publishedDesigns.indexOf(d);
+  $('designList').onchange();
+  return openTemplate(d);
+ }
+ const entry=areaTemplates.styles[mode][option.builtIndex];
  const area=areaTemplates.areas[entry.place],design=checkDesign(entry.style);
  if(area.tiles){
   if(!await loadLocation(area))return;
@@ -559,7 +647,8 @@ $('loadArea').onclick=async()=>{
 };
 function scene(i){
  $('areaPanel').hidden=i>1;
- if(i<2)$('areaChoice').replaceChildren(...areaTemplates.styles[i].map(entry=>new Option(entry.style.name)));
+ $('viewOption').hidden=i>1;
+ $('saveView').checked=false;renderAreas(i);
  fitView();setText('requestNote','');$('art').querySelector('aside').scrollTop=0;
  for(const [j,key] of ['streets','ridges','rivers','people'].entries())$(key+'Panel').hidden=j!==i;
  $('popArea').hidden=i!==3;$('hydro').hidden=i!==2;$('population').hidden=i!==3;
@@ -567,7 +656,7 @@ function scene(i){
  for(const [name,lat,lon,km,country,local] of spots[i]||[]){
   const button=document.createElement('button');button.textContent=name;
   button.onclick=async()=>{$('place').value='';$('alat').value=lat;$('alon').value=lon;$('km').value=km;
-   if(await loadLocation()&&mode===i){$('artName').value=name;$('subtitle').value=country;$('localTitle').value=local||'';showPlace(name,lat,lon);draw()}};
+   if(await loadLocation()&&mode===i){$('artName').value=name;$('subtitle').value=country;$('localTitle').value=local||'';showPlace(name,lat,lon,km);draw()}};
   $('spots').append(button);
  }
 }
@@ -817,6 +906,7 @@ function paintRegion(){
 
 let originX,originY,pw,ph;
 function draw(full=false){
+ updateViewSummary();
  if(mode<2)frame=centre.map(formatCoord).join('  |  ');
  const [px,py]=formats(),scale=full===true?1:Math.min(1,1550/Math.max(px,py));
  const width=pw=1000*Math.sqrt(px/py*1.32),height=ph=width*py/px;

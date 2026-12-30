@@ -44,7 +44,7 @@ Map Studio and Map Art share published styles, private styles, saved palettes an
 
 ## Reuse a map style
 
-In Make map art, expand My map styles. Enter a name and save. Load another location, select the style and choose Apply. A saved style keeps its own palette, assigned layer colours, typeface, title layout, page dimensions, fades and map-specific rendering settings. It leaves the current place, view, text and imported data alone. When applying across map types, only shared design settings transfer. Saving under an existing name asks before replacing it.
+In Make map art, expand My map styles. Enter a name and save. Load another location, select the style and choose Apply. A saved style keeps its own palette, assigned layer colours, typeface, title layout, page dimensions, fades and map-specific rendering settings. By default, applying a design keeps the current place, view, text and imported data. When applying across map types, only shared design settings transfer. Saving under an existing name asks before replacing it.
 
 Styles are stored in this browser. Export a style as JSON for backup or import it into the offline or hosted app. Map styles are separate from public Fold palettes.
 
@@ -62,6 +62,14 @@ Choose Create palette. Pick a swatch from any library palette, enter HEX or RGB,
 
 ## Area templates and coordinates
 
-Choose City streets or Ridgelines in Make map art. Under Area templates, choose a poster and Apply to open both its design and geography. The seven ridgeline designs use suggested map centres and widths because the original style files contained no locations. All ten templates work offline. Use Location to keep your design and fetch another area online.
+Choose City streets or Ridgelines in Make map art. Under Area templates, choose a poster and Apply to open both its design and geography. The seven ridgeline designs use suggested map centres and widths because the original style files contained no locations. All ten built-in templates work offline. Use Location to keep your design and fetch another area online.
 
 Under Lettering, choose signed decimal degrees, decimal degrees with hemisphere letters, degrees and decimal minutes, or degrees, minutes and seconds. Decimal degrees display six places. The coordinates describe the loaded location, independent of poster framing. Extra digits do not improve the accuracy of the original place data.
+
+## Save and publish an area template
+
+In City streets or Ridgelines, load your location and width, frame the poster and edit the lettering. Open My map styles and tick Save location, zoom, position and poster text. Check the current poster summary, enter a name and choose Save template. Only the loaded location is saved. The checkbox resets after saving.
+
+Find saved posters under Area templates for their map type or select one in My map styles. Apply restores the poster. Apply design to current location keeps your existing view and text. Custom online locations reload tiles when opened, so they need a connection and may change over time. Templates do not include imported map layers.
+
+Choose Publish styles to GitHub and tick only the items to share. Review the coordinates, lettering and exact JSON before opening the draft or uploading. These details will be public in the repository history. After committing and waiting for GitHub Pages to rebuild, use Refresh public styles. Shared templates appear under Published templates in Area templates.
