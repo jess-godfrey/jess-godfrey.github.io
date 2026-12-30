@@ -49,3 +49,9 @@ In Make map art, expand My map styles. Enter a name and save. Load another locat
 Styles are stored in this browser. Export a style as JSON for backup or import it into the offline or hosted app. Map styles are separate from public Fold palettes.
 
 Location search accepts Australian towns and suburbs with state names or abbreviations, including Fremantle WA, and accepts latitude, longitude. The Australian search list works offline. New street and terrain tiles still need a connection.
+
+## Publish selected map styles
+
+In Make map art, open My map styles and choose Publish styles to GitHub. Tick the saved designs you want to share, then choose Review selection. Check names and colours before sharing. Open GitHub draft and commit the file, or download the selection and use the upload link for larger batches. The file and its history will be public. After GitHub Pages rebuilds, choose Refresh public styles. Published styles are read-only. Save a copy to customise one privately.
+
+Choose typefaces separately for the title, second line, coordinates, other language and credits. Save the style to reuse the lettering with another location.

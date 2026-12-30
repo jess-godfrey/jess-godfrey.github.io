@@ -132,18 +132,42 @@ $('applyStudio').onclick=()=>{
  const p=picked();studio.applyArtPalette(p.id,p.name,p.values);
  $('art').close();
 };
-const typefaces=['Georgia,serif','Arial,sans-serif','monospace','"Amatic SC"','"Bonheur Royale"'];
+const googleFamilies=["Albert Sans","Bricolage Grotesque","DM Sans","Epilogue","Figtree","Fraunces","Gabarito","Hanken Grotesk","Inclusive Sans","Instrument Sans","Inter","Lexend","Manrope","Onest","Open Sans","Outfit","Plus Jakarta Sans","Poppins","Roboto","Roboto Mono","Schibsted Grotesk","Sora","Space Grotesk","Urbanist","Work Sans"];
+const typefaces=['Georgia,serif','Arial,sans-serif','monospace','"Amatic SC"','"Bonheur Royale"',...googleFamilies.map(n=>'"'+n+'"')];
+const fontDefaults={fontArt:0,fontSub:1,fontCoord:2,fontLocal:-1,fontCredit:1};
+const labels=['Serif','Sans serif','Monospace','Amatic SC','Bonheur Royale',...googleFamilies];
+for(const id of Object.keys(fontDefaults)){
+ const select=$(id);
+ select.replaceChildren(...labels.map(n=>new Option(n,n)));
+ if(id==='fontLocal')select.add(new Option('Match title','match'));
+ select.selectedIndex=fontDefaults[id]<0?labels.length:fontDefaults[id];
+ select.oninput=loadTitleFont;
+}
+function fontIndex(id){
+ const n=idx(id);return n===labels.length?idx('fontArt'):n;
+}
+function fontSpec(id,size){
+ const i=fontIndex(id),weight=i===3?700:i===4?400:['fontArt','fontSub'].includes(id)?600:400;
+ return weight+' '+size+'px '+typefaces[i];
+}
 let fontToken=0;
 async function loadTitleFont(){
- const token=++fontToken,n=idx('fontArt');
- const buttons=[$('artDownload'),$('printArt')];
- buttons.forEach(b=>b.disabled=n>2);
+ const token=++fontToken,buttons=[$('artDownload'),$('printArt')];
+ buttons.forEach(b=>b.disabled=true);
  try{
-  if(n>2)await document.fonts.load((n===3?'700':'400')+' 64px '+typefaces[n]);
- }catch{if(token===fontToken){$('fontArt').selectedIndex=0;setText('requestNote','Font unavailable. Using serif.')}}
- finally{if(token===fontToken){buttons.forEach(b=>b.disabled=false);redraw()}}
+  const failed=[];
+  await Promise.all(Object.keys(fontDefaults).map(async id=>{
+   if(fontIndex(id)<3)return;
+   try{const faces=await document.fonts.load(fontSpec(id,32));if(!faces.length)throw Error()}
+   catch{failed.push(id)}
+  }));
+  if(token!==fontToken)return;
+  if(failed.length){
+   for(const id of failed)$(id).selectedIndex=1;
+   setText('fontMessage','One or more font files are unavailable. Using sans serif.');
+  }else setText('fontMessage','');
+ }finally{if(token===fontToken){buttons.forEach(b=>b.disabled=false);redraw()}}
 }
-$('fontArt').oninput=loadTitleFont;
 for(const el of $('art').querySelectorAll('input[type=range]')){
  const out=document.createElement('output');out.htmlFor=el.id;out.value=el.value;el.before(out);
  el.oninput=()=>out.value=el.value;
@@ -151,7 +175,7 @@ for(const el of $('art').querySelectorAll('input[type=range]')){
 
 // Store design choices independently of the location, user layer and underlying data.
 const styleKey='jg-poster-styles-v1',kinds=['City streets','Ridgelines','Rivers','3D population'];
-const common='layout fontArt letterSize caption showCoords showLocal edgeMap fadeOpacity fadeReach ratio widthPx heightPx aPaper margin vignette'.split(' ');
+const common='layout fontArt fontSub fontCoord fontLocal fontCredit letterSize caption showCoords showLocal edgeMap fadeOpacity fadeReach ratio widthPx heightPx aPaper margin vignette'.split(' ');
 const specific=['water parks rails paths blocks','ridgeLook bearing pen smooth dry inset','riverView streams wide glow','tilt lift gap gridN sun altitude hexagons shadows ground'].map(s=>['strength','detail',...s.split(' ')]);
 const fieldValue=el=>el.type==='checkbox'?el.checked:el.tagName==='SELECT'?el.selectedIndex:el.value;
 let designs=[],snapshot=null;
@@ -166,7 +190,7 @@ function checkDesign(raw){
  if(layers.length!==roles.length)throw Error('Missing layer colours.');
  const settings={};
  for(const id of [...common,...specific[raw.kind]]){
-  const el=$(id),v=raw.settings[id];
+  const el=$(id),v=raw.settings[id]??(id==='fontLocal'?labels.length:fontDefaults[id]);
   if(el.type==='checkbox'){if(typeof v!=='boolean')throw Error('Invalid switch.');settings[id]=v}
   else if(el.tagName==='SELECT'){if(!Number.isInteger(v)||!el.options[v])throw Error('Invalid selection.');settings[id]=v}
   else{
@@ -181,11 +205,84 @@ function captureDesign(name){
  const settings=Object.fromEntries([...common,...specific[mode]].map(id=>[id,fieldValue($(id))]));
  return checkDesign({name,version:1,kind:mode,settings,palette:picked(),layers:assignment()});
 }
-function renderDesigns(index=-1){
- const list=$('designList');list.replaceChildren(new Option(designs.length?'Choose a saved style':'No saved styles yet',''));
- designs.forEach((d,i)=>list.add(new Option(d.name+' · '+kinds[d.kind],i)));
- list.value=index<0?'':String(index);list.onchange();
+// Public styles are read-only snapshots. Only the reviewed selection leaves this browser.
+let publishedDesigns=[];
+const designCache='jg-public-map-styles-v1';
+function validBatch(data){
+ const unique=new Map();
+ for(const batch of Object.values(data||{})){
+  if(!Array.isArray(batch?.mapStyles))continue;
+  for(const raw of batch.mapStyles){
+   try{const d=checkDesign(raw);unique.set(JSON.stringify(d),d)}catch{}
+  }
+ }
+ return [...unique.values()];
 }
+function selectedDesign(){
+ const id=val('designList');if(!id)return null;
+ return id.startsWith('public:')?publishedDesigns[Number(id.slice(7))]:designs[Number(id)];
+}
+function renderDesigns(index=-1){
+ const list=$('designList');
+ list.replaceChildren(new Option(designs.length||publishedDesigns.length?'Choose a style':'No saved styles yet',''));
+ for(const [name,items,prefix] of [['My saved styles',designs,''],['Published map styles',publishedDesigns,'public:']]){
+  if(!items.length)continue;
+  const group=document.createElement('optgroup');group.label=name;
+  items.forEach((d,i)=>group.append(new Option(d.name+' · '+kinds[d.kind],prefix+i)));list.append(group);
+ }
+ list.value=index===-1?'':String(index);list.onchange();
+}
+async function refreshDesigns(){
+ const url=(location.protocol==='file:'?'https://jess-godfrey.github.io/colour-and-cartography-studio/':'./')+'published-map-styles.json';
+ try{
+  const response=await fetch(url,{cache:'no-store'});if(!response.ok)throw Error();
+  const data=await response.json(),previous=selectedDesign(),old=val('designList'),draft=val('designName');
+  publishedDesigns=validBatch(data);
+  try{localStorage.setItem(designCache,JSON.stringify(data))}catch{}
+  const i=publishedDesigns.findIndex(d=>JSON.stringify(d)===JSON.stringify(previous));
+  renderDesigns(old.startsWith('public:')?(i<0?-1:'public:'+i):old);
+  $('designName').value=draft;
+  setText('mapSyncNote',publishedDesigns.length+' published · up to date');
+ }catch{setText('mapSyncNote','Refresh unavailable. Showing cached styles.')}
+}
+const mapRepo='https://github.com/jess-godfrey/jess-godfrey.github.io/';
+$('refreshDesigns').onclick=refreshDesigns;
+$('publishDesigns').onclick=()=>{
+ const list=$('mapSelection');list.replaceChildren();
+ $('reviewMapBatch').disabled=true;$('batchReview').hidden=true;
+ for(const [i,d] of designs.entries()){
+  const line=document.createElement('label'),input=document.createElement('input'),name=document.createElement('span'),strip=document.createElement('span');
+  const done=publishedDesigns.some(p=>JSON.stringify(p)===JSON.stringify(d));
+  input.type='checkbox';input.value=i;input.disabled=done;
+  name.textContent=d.name+' · '+kinds[d.kind]+(done?' · Published':'');
+  strip.className='batchColours';
+  for(const colour of d.layers){const swatch=document.createElement('i');swatch.style.background=colour;strip.append(swatch)}
+  input.onchange=()=>{$('batchReview').hidden=true;$('reviewMapBatch').disabled=!list.querySelector('input:checked')};
+  line.append(input,name,strip);list.append(line);
+ }
+ if(!designs.length)list.textContent='Save a map style first, then select it here.';
+ $('mapPublishDialog').showModal();
+};
+$('reviewMapBatch').onclick=()=>{
+ const mapStyles=Array.from($('mapSelection').querySelectorAll('input:checked:not(:disabled)'),el=>checkDesign(designs[Number(el.value)]));
+ if(!mapStyles.length)return;
+ const filename='map_'+Date.now()+'_'+crypto.randomUUID().slice(0,8)+'.json';
+ const body=JSON.stringify({mapStyles});
+ const url=mapRepo+'new/main/_data/map_styles?filename='+filename+'&value='+encodeURIComponent(body);
+ setText('mapBatchNames',mapStyles.map(d=>d.name).join(' · '));
+ setText('mapBatchJSON',JSON.stringify({mapStyles},null,2));
+ setText('mapBatchFile',filename);
+ $('openMapDraft').hidden=url.length>7000;
+ setText('mapPublishNote',url.length>7000?'Use the file upload for this larger selection.':'Check that the editor contains your selected JSON before committing. If it is blank, use the file upload.');
+ $('openMapDraft').onclick=()=>window.open(url,'_blank','noopener,noreferrer');
+ $('uploadMapBatch').href=mapRepo+'upload/main/_data/map_styles';
+ $('downloadMapBatch').onclick=()=>{
+  const link=document.createElement('a');link.download=filename;
+  link.href=URL.createObjectURL(new Blob([body],{type:'application/json'}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+ };
+ $('batchReview').hidden=false;$('batchReview').scrollIntoView({block:'nearest'});
+};
+try{publishedDesigns=validBatch(JSON.parse(localStorage.getItem(designCache)||'{}'))}catch{}
 function storeDesigns(next,index){
  try{localStorage.setItem(styleKey,JSON.stringify(next))}
  catch{notice('Storage is unavailable or full. Export this style as a backup.');return false}
@@ -200,7 +297,9 @@ function saveDesign(d){
 $('designList').onchange=()=>{
  const none=val('designList')==='';
  for(const id of ['applyDesign','removeDesign','exportDesign'])$(id).disabled=none;
- $('designName').value=none?'':designs[+val('designList')].name;
+ const shared=val('designList').startsWith('public:');
+ $('removeDesign').disabled=none||shared;
+ $('designName').value=none?'':selectedDesign().name;
  notice(none?'Save the design without the location or title text.':'Apply keeps your current location, zoom and title text.');
 };
 $('saveDesign').onclick=()=>{
@@ -208,7 +307,7 @@ $('saveDesign').onclick=()=>{
  try{saveDesign(captureDesign(name))}catch(e){notice(e.message)}
 };
 $('applyDesign').onclick=async()=>{
- const d=designs[+val('designList')];if(!d)return;
+ const d=selectedDesign();if(!d)return;
  for(const id of [...common,...(d.kind===mode?specific[mode]:[])]){
   const el=$(id),v=d.settings[id];
   if(el.type==='checkbox')el.checked=v;
@@ -221,11 +320,11 @@ $('applyDesign').onclick=async()=>{
  notice(d.kind===mode?'Applied “'+d.name+'”.':'Applied colours, lettering and layout. Kept the current map type’s controls.');
 };
 $('removeDesign').onclick=()=>{
- const i=+val('designList');
+ const i=+val('designList');if(!designs[i]||!val('designList'))return;
  if(confirm('Delete “'+designs[i].name+'” from this browser?'))storeDesigns(designs.filter((_,n)=>n!==i),-1);
 };
 $('exportDesign').onclick=()=>{
- const d=designs[+val('designList')],link=document.createElement('a');
+ const d=selectedDesign(),link=document.createElement('a');
  link.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));
  link.download=(d.name.replace(/[^a-z0-9_-]+/gi,'-')||'map')+'.map-style.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),20000);
 };
@@ -239,6 +338,7 @@ try{
  renderDesigns();
 }catch{notice('Could not read local styles. Check browser storage.')}
 
+if(location.protocol!=='file:')refreshDesigns();
 const states={WA:'Western Australia',NSW:'New South Wales',VIC:'Victoria',SA:'South Australia',QLD:'Queensland',NT:'Northern Territory',ACT:'Australian Capital Territory',TAS:'Tasmania'};
 const cleanPlace=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 let places=[],byLabel;
@@ -295,7 +395,7 @@ function example(){
  }else terrain=geo.dem;
  const [name,lat,lon]=mode?['Everest',27.988,86.925]:['Brisbane',-27.47,153.026];
  $('artName').value=name;$('place').value='';$('alat').value=lat;$('alon').value=lon;
- frame=lat.toFixed(3)+'°  /  '+lon.toFixed(3)+'°';
+ frame=lat.toFixed(3)+'°  |  '+lon.toFixed(3)+'°';
  $('km').value=mode?69:3.56;$('subtitle').value=mode?'Nepal · China':'Australia';$('localTitle').value='';
  draw();
 }
@@ -354,7 +454,7 @@ $('locate').onclick=async()=>{
    terrain=Array.from({length:65536},(_,i)=>pixels[4*i]*256+pixels[4*i+1]-32768);
   }
   fitView();loaded=lat+','+lon;$('localTitle').value='';$('subtitle').value=hit?.area||'';
-  $('artName').value=hit?.name||(mode?'Ridgelines':'City streets');frame=lat.toFixed(3)+'°  /  '+lon.toFixed(3)+'°';draw();
+  $('artName').value=hit?.name||(mode?'Ridgelines':'City streets');frame=lat.toFixed(3)+'°  |  '+lon.toFixed(3)+'°';draw();
  }catch{if(token===serial)status('Could not load online tiles. The previous poster is unchanged. Try Example for offline data.')}
  finally{if(token===serial)$('locate').disabled=false}
 };
@@ -712,24 +812,24 @@ function draw(full=false){
    fade.addColorStop(0,paper);fade.addColorStop(.43,paper);fade.addColorStop(1,paper+'00');
    g.save();g.globalAlpha=num('fadeOpacity')/100;g.fillStyle=fade;g.fillRect(0,0,width,height);g.restore();
   }
-  const font=typefaces[idx('fontArt')],face=idx('fontArt');
+  const face=idx('fontArt');
   if(layout===2&&!fullPage){
    g.fillStyle=layout===2?ink:paper+'ec';g.fillRect(padding,base-66-(local?44:0),W,145+(local?44:0));
    g.fillStyle=layout===2?paper:ink;
   }
   if(layout===3)g.textAlign='left';
-  g.font=(face===4?'400 ':face===3?'700 ':'600 ')+(28+num('letterSize')*.56)*(face>=3?1.16:1)+'px '+font;
+  g.font=fontSpec('fontArt',(28+num('letterSize')*.56)*(face===3||face===4?1.16:1));
   g.letterSpacing=layout===1?'10px':'0px';g.fillText(layout===1?val('artName').toUpperCase():val('artName'),centre,base,W-30);
-  g.letterSpacing='0px';g.font='600 20px Arial';
+  g.letterSpacing='0px';g.font=fontSpec('fontSub',20);
   const sub=val('subtitle')||['City streets','Ridgelines',hydro?'Watersheds':'River network',pop?'Population density · 2020':'City population'][mode];
   g.fillText(sub,centre,base+34,W-32);
-  if(mode<2&&checked('showCoords')){g.font='16px monospace';g.fillText(frame,centre,base+61,W-24)}
-  if(local){g.font='32px '+font;g.fillText(local,centre,base-65,W-24)}
+  if(mode<2&&checked('showCoords')){g.font=fontSpec('fontCoord',16);g.fillText(frame,centre,base+61,W-24)}
+  if(local){g.font=fontSpec('fontLocal',32);g.fillText(local,centre,base-65,W-24)}
  }
  g.fillStyle=ink;g.textAlign='center';
  const credit=['OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors · openstreetmap.org/copyright','Terrain Tiles · Mapzen / AWS · NASA SRTM, USGS & contributors · github.com/tilezen/joerd',hydro?'HydroBASINS © WWF · HydroSHEDS · Lehner & Grill (2013) · Natural Earth':'Natural Earth · Rivers and lake centerlines',pop?'WorldPop 2020 · University of Southampton · CC BY 4.0 · Esri · Natural Earth':'Natural Earth · Populated places · POP_MAX estimates'][mode];
  if(fullPage){g.save();g.globalAlpha=.8;g.fillStyle=paper;g.fillRect(0,height-25,width,25);g.restore()}
- g.fillStyle=contrast(paper);g.font='12px Arial';g.fillText(credit,width/2,height-11,width-30);
+ g.fillStyle=contrast(paper);g.font=fontSpec('fontCredit',12);g.fillText(credit,width/2,height-11,width-30);
  $('artCredit').innerHTML=(hydro?'<a href="https://www.hydrosheds.org/products/hydrobasins">HydroBASINS</a> · ':pop?'<a href="https://www.worldpop.org/">WorldPop 2020</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · ':'')+['<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>','<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles sources</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>'][mode];
  for(const link of $('artCredit').querySelectorAll('a')){link.target='_blank';link.rel='noopener'}
  $('customPage').hidden=idx('ratio')!==9;

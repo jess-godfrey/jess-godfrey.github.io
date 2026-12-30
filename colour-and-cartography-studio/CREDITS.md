@@ -40,3 +40,11 @@ Amatic SC Bold and Bonheur Royale Regular are bundled unmodified from Google Fon
 ## Australian place search
 
 Australian populated place names and coordinates are adapted from the [GeoNames Australia extract](https://download.geonames.org/export/dump/AU.zip), [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected populated places, state abbreviations, rounded coordinates and search aliases are used for lookup. This supplement does not change population estimates.
+
+## Poster lettering
+
+The additional typefaces come from [Google Fonts](https://github.com/google/fonts) under the SIL Open Font License. Each family has a licence file in the fonts folder.
+
+Albert Sans, Bricolage Grotesque, DM Sans, Epilogue, Figtree, Fraunces, Gabarito, Hanken Grotesk, Inclusive Sans, Instrument Sans, Inter, Lexend, Manrope, Onest, Open Sans, Outfit, Plus Jakarta Sans, Poppins, Roboto, Roboto Mono, Schibsted Grotesk, Sora, Space Grotesk, Urbanist, Work Sans.
+
+The selection draws on [Creative Boom](https://www.creativeboom.com/news/15-typefaces-designers-cant-stop-using-or-admiring-in-2026/) and [Henu](https://henu.at/trending-google-fonts).

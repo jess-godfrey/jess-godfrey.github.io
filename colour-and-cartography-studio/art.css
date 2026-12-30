@@ -174,3 +174,42 @@
 #designPanel button:disabled{opacity:.45;cursor:default}
 #designPanel #removeDesign{margin-left:auto}
 #designPanel input[hidden]{display:none!important}
+
+@font-face{font-family:"Albert Sans";src:url("fonts/albertsans.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Bricolage Grotesque";src:url("fonts/bricolagegrotesque.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"DM Sans";src:url("fonts/dmsans.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Epilogue";src:url("fonts/epilogue.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Figtree";src:url("fonts/figtree.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Fraunces";src:url("fonts/fraunces.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Gabarito";src:url("fonts/gabarito.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Hanken Grotesk";src:url("fonts/hankengrotesk.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Inclusive Sans";src:url("fonts/inclusivesans.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Instrument Sans";src:url("fonts/instrumentsans.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Inter";src:url("fonts/inter.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Lexend";src:url("fonts/lexend.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Manrope";src:url("fonts/manrope.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Onest";src:url("fonts/onest.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Open Sans";src:url("fonts/opensans.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Outfit";src:url("fonts/outfit.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Plus Jakarta Sans";src:url("fonts/plusjakartasans.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Poppins";src:url("fonts/poppins.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Roboto";src:url("fonts/roboto.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Roboto Mono";src:url("fonts/robotomono.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Schibsted Grotesk";src:url("fonts/schibstedgrotesk.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Sora";src:url("fonts/sora.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url("fonts/spacegrotesk.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Urbanist";src:url("fonts/urbanist.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Work Sans";src:url("fonts/worksans.ttf") format("truetype");font-weight:400 600;font-display:swap}
+@font-face{font-family:"Poppins";src:url("fonts/poppins-600.ttf") format("truetype");font-weight:600;font-display:swap}
+#mapPublishDialog{width:min(94vw,590px);max-height:90dvh;padding:24px;overflow:auto;overflow-wrap:anywhere}
+#mapPublishDialog [hidden]{display:none!important}
+#mapPublishDialog p{font-size:14px;margin:12px 0}
+#mapSelection{max-height:30vh;overflow:auto;margin:14px 0}
+#mapSelection label{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:10px 0;cursor:pointer;font-size:14px}
+#mapSelection input{accent-color:#287271;width:16px;height:16px}
+.batchColours{margin-left:auto;display:flex;border-radius:4px;overflow:hidden;flex:none}
+.batchColours i{width:14px;height:20px}
+#batchReview{margin-top:20px}
+#mapBatchJSON{white-space:pre-wrap;max-height:25vh;overflow:auto;background:var(--soft);font-size:12px;padding:10px}
+#mapSyncNote{letter-spacing:0;text-transform:none;font-size:11px}
+#art #publishDesigns{margin-bottom:8px}
