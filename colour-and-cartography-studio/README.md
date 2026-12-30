@@ -55,3 +55,13 @@ Location search accepts Australian towns and suburbs with state names or abbrevi
 In Make map art, open My map styles and choose Publish styles to GitHub. Tick the saved designs you want to share, then choose Review selection. Check names and colours before sharing. Open GitHub draft and commit the file, or download the selection and use the upload link for larger batches. The file and its history will be public. After GitHub Pages rebuilds, choose Refresh public styles. Published styles are read-only. Save a copy to customise one privately.
 
 Choose typefaces separately for the title, second line, coordinates, other language and credits. Save the style to reuse the lettering with another location.
+
+## Create a palette
+
+Choose Create palette. Pick a swatch from any library palette, enter HEX or RGB, or use the colour picker. In browsers that support screen sampling, Eyedropper also lets you pick a pixel outside the app. Add 2–40 colours, name them and drag or use the arrows to reorder. Choose Use palette to open the exact colours in the qualitative workbench. Choose Save palette to keep a copy in this browser.
+
+## Area templates and coordinates
+
+Choose City streets or Ridgelines in Make map art. Under Area templates, choose a poster and Apply to open both its design and geography. The seven ridgeline designs use suggested map centres and widths because the original style files contained no locations. All ten templates work offline. Use Location to keep your design and fetch another area online.
+
+Under Lettering, choose signed decimal degrees, decimal degrees with hemisphere letters, degrees and decimal minutes, or degrees, minutes and seconds. Decimal degrees display six places. The coordinates describe the loaded location, independent of poster framing. Extra digits do not improve the accuracy of the original place data.

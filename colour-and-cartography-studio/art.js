@@ -175,7 +175,7 @@ for(const el of $('art').querySelectorAll('input[type=range]')){
 
 // Store design choices independently of the location, user layer and underlying data.
 const styleKey='jg-poster-styles-v1',kinds=['City streets','Ridgelines','Rivers','3D population'];
-const common='layout fontArt fontSub fontCoord fontLocal fontCredit letterSize caption showCoords showLocal edgeMap fadeOpacity fadeReach ratio widthPx heightPx aPaper margin vignette'.split(' ');
+const common='layout fontArt fontSub fontCoord fontLocal fontCredit coordFormat letterSize caption showCoords showLocal edgeMap fadeOpacity fadeReach ratio widthPx heightPx aPaper margin vignette'.split(' ');
 const specific=['water parks rails paths blocks','ridgeLook bearing pen smooth dry inset','riverView streams wide glow','tilt lift gap gridN sun altitude hexagons shadows ground'].map(s=>['strength','detail',...s.split(' ')]);
 const fieldValue=el=>el.type==='checkbox'?el.checked:el.tagName==='SELECT'?el.selectedIndex:el.value;
 let designs=[],snapshot=null;
@@ -190,7 +190,7 @@ function checkDesign(raw){
  if(layers.length!==roles.length)throw Error('Missing layer colours.');
  const settings={};
  for(const id of [...common,...specific[raw.kind]]){
-  const el=$(id),v=raw.settings[id]??(id==='fontLocal'?labels.length:fontDefaults[id]);
+  const el=$(id),v=raw.settings[id]??(id==='coordFormat'?0:id==='fontLocal'?labels.length:fontDefaults[id]);
   if(el.type==='checkbox'){if(typeof v!=='boolean')throw Error('Invalid switch.');settings[id]=v}
   else if(el.tagName==='SELECT'){if(!Number.isInteger(v)||!el.options[v])throw Error('Invalid selection.');settings[id]=v}
   else{
@@ -306,8 +306,9 @@ $('saveDesign').onclick=()=>{
  const name=val('designName').trim();if(!name){notice('Give your style a name.');$('designName').focus();return}
  try{saveDesign(captureDesign(name))}catch(e){notice(e.message)}
 };
-$('applyDesign').onclick=async()=>{
- const d=selectedDesign();if(!d)return;
+$('applyDesign').onclick=()=>applyDesign(selectedDesign());
+async function applyDesign(d){
+ if(!d)return;
  for(const id of [...common,...(d.kind===mode?specific[mode]:[])]){
   const el=$(id),v=d.settings[id];
   if(el.type==='checkbox')el.checked=v;
@@ -364,12 +365,30 @@ function matches(raw){
  }
  return [...exact,...near,...other].slice(0,40);
 }
+let currentPlace=null,centre=[];
+function showPlace(name,lat,lon){
+ currentPlace={name,lat,lon,area:$('subtitle').value};centre=[lat,lon];
+ $('place').value=name;$('cityList').replaceChildren();
+}
+function formatCoord(value,i){
+ const format=idx('coordFormat'),v=Math.abs(value);
+ const side=(i?(value<0?'W':'E'):(value<0?'S':'N'));
+ if(!format)return value.toFixed(6)+'°';
+ if(format===1)return v.toFixed(6)+'° '+side;
+ // Round once before splitting to carry 60 seconds into the next minute.
+ const perMinute=format===2?10000:6000,total=Math.round(v*60*perMinute);
+ const degrees=Math.floor(total/(60*perMinute)),rem=total%(60*perMinute);
+ const minutes=format===2?(rem/perMinute).toFixed(4).padStart(7,'0')+'′':
+  String(Math.floor(rem/perMinute)).padStart(2,'0')+'′ '+((rem%perMinute)/100).toFixed(2).padStart(5,'0')+'″';
+ return degrees+'° '+minutes+' '+side;
+}
 function selectPlace(p){
  $('alat').value=p.lat;$('alon').value=p.lon;
 }
 function init(){
  geo=window.geography;indexPlaces();
  for(const [code,name] of [...geo.countries].sort((a,b)=>a[1].localeCompare(b[1])))$('region').add(new Option(name,code));
+ $('place').onfocus=()=> $('place').select();
  $('place').oninput=()=>{
   const q=val('place').trim(),list=$('cityList');list.replaceChildren();
   if(byLabel.has(q)){selectPlace(byLabel.get(q));return}
@@ -387,7 +406,7 @@ const coords=(lat,lon,z)=>{
  const n=2**z;return [(lon+180)/360*n,(1-Math.asinh(Math.tan(lat*rad))/pi)/2*n];
 };
 function example(){
- fitView();loaded="";
+ fitView();
  serial++;$('locate').disabled=false;
  if(mode===0){
   if(!brisbane)brisbane=geo.tiles.flatMap((s,i)=>streets(Uint8Array.from(atob(s),c=>c.charCodeAt(0)),Math.floor(i/2),i%2)).sort((a,b)=>a[0]-b[0]);
@@ -395,8 +414,8 @@ function example(){
  }else terrain=geo.dem;
  const [name,lat,lon]=mode?['Everest',27.988,86.925]:['Brisbane',-27.47,153.026];
  $('artName').value=name;$('place').value='';$('alat').value=lat;$('alon').value=lon;
- frame=lat.toFixed(3)+'°  |  '+lon.toFixed(3)+'°';
- $('km').value=mode?69:3.56;$('subtitle').value=mode?'Nepal · China':'Australia';$('localTitle').value='';
+
+ $('km').value=mode?69:3.56;$('subtitle').value=mode?'Nepal · China':'Australia';showPlace(name,lat,lon);$('localTitle').value='';
  draw();
 }
 function choose(i){
@@ -413,11 +432,15 @@ function choose(i){
 }
 [...$('formats').children].forEach((b,i)=>b.onclick=()=>choose(i));
 $('artReset').onclick=example;
-$('locate').onclick=async()=>{
+$('locate').onclick=()=>loadLocation();
+async function loadLocation(area){
+ if(area){
+  $('place').value='';selectPlace(area);$('km').value=area.km;
+ }
  const pasted=val('place').match(/^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/);
  if(pasted){$('alat').value=pasted[1];$('alon').value=pasted[2];$('place').value=''}
  const lat=+val('alat'),lon=+val('alon'),km=num('km'),q=val('place').trim();
- const hit=byLabel.get(q);
+ const hit=area||(q===currentPlace?.name&&lat===currentPlace.lat&&lon===currentPlace.lon?currentPlace:byLabel.get(q));
  if(q&&!hit){
   const results=matches(q),exact=results.filter(p=>p.aliases.includes(cleanPlace(q)));
   const match=exact.length===1?exact[0]:results.length===1?results[0]:null;
@@ -433,12 +456,12 @@ $('locate').onclick=async()=>{
  const [x,y]=coords(lat,lon,z),left=Math.floor(x-.5),top=Math.floor(y-.5);
  try{
   const fetchTile=async url=>{const r=await fetch(url,{signal:AbortSignal.timeout(18000)});if(!r.ok)throw Error('Tile unavailable');return r};
-  const template=mode===0?(await (await fetchTile('https://tiles.openfreemap.org/planet')).json()).tiles[0]:'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
-  if(!template.startsWith(mode===0?'https://tiles.openfreemap.org/':'https://s3.amazonaws.com/'))throw Error();
+  const template=area?'':mode===0?(await (await fetchTile('https://tiles.openfreemap.org/planet')).json()).tiles[0]:'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+  if(!area&&!template.startsWith(mode===0?'https://tiles.openfreemap.org/':'https://s3.amazonaws.com/'))throw Error();
   const tmp=document.createElement('canvas');tmp.width=tmp.height=512;const ctx=tmp.getContext('2d');
   const pieces=await Promise.all([0,1,2,3].map(async i=>{
    const a=i%2,b=Math.floor(i/2),n=2**z;
-   const r=await fetchTile(template.replace('{z}',z).replace('{x}',(left+a+n)%n).replace('{y}',top+b));
+   const r=area?new Response(Uint8Array.from(atob(area.tiles[i]),c=>c.charCodeAt(0))):await fetchTile(template.replace('{z}',z).replace('{x}',(left+a+n)%n).replace('{y}',top+b));
    if(token!==serial)return [];
    if(!mode)return streets(new Uint8Array(await r.arrayBuffer()),a,b);
    const bitmap=await createImageBitmap(await r.blob(),{colorSpaceConversion:'none'});ctx.drawImage(bitmap,a*256,b*256);bitmap.close();return [];
@@ -453,8 +476,8 @@ $('locate').onclick=async()=>{
    const pixels=target.getImageData(0,0,256,256).data;
    terrain=Array.from({length:65536},(_,i)=>pixels[4*i]*256+pixels[4*i+1]-32768);
   }
-  fitView();loaded=lat+','+lon;$('localTitle').value='';$('subtitle').value=hit?.area||'';
-  $('artName').value=hit?.name||(mode?'Ridgelines':'City streets');frame=lat.toFixed(3)+'°  |  '+lon.toFixed(3)+'°';draw();
+  fitView();$('localTitle').value='';$('subtitle').value=hit?.area||'';
+  $('artName').value=hit?.name||(mode?'Ridgelines':'City streets');$('localTitle').value=area?.local||'';showPlace(hit?.name||lat+', '+lon,lat,lon);draw();return true;
  }catch{if(token===serial)status('Could not load online tiles. The previous poster is unchanged. Try Example for offline data.')}
  finally{if(token===serial)$('locate').disabled=false}
 };
@@ -525,7 +548,18 @@ const spots=[
  [['Paris',48.86,2.35,12,'France'],['Tokyo',35.681,139.767,14,'Japan','東京'],['Venice',45.438,12.335,4,'Italy','Venezia'],['Melbourne',-37.815,144.96,10,'Australia'],['Dubai',25.2,55.27,18,'UAE','دبي']],
  [['Mount Fuji',35.36,138.73,42,'Japan','富士山'],['Grand Canyon',36.09,-112.11,100,'Arizona'],['Alps',45.83,6.86,170,'Europe'],['Kilimanjaro',-3.07,37.35,80,'Tanzania'],['Iceland',64.97,-19.02,550,'North Atlantic']]
 ];
+$('loadArea').onclick=async()=>{
+ const entry=areaTemplates.styles[mode][idx('areaChoice')];
+ const area=areaTemplates.areas[entry.place],design=checkDesign(entry.style);
+ if(area.tiles){
+  if(!await loadLocation(area))return;
+ }else example();
+ $('designList').value='';$('designList').onchange();
+ await applyDesign(design);
+};
 function scene(i){
+ $('areaPanel').hidden=i>1;
+ if(i<2)$('areaChoice').replaceChildren(...areaTemplates.styles[i].map(entry=>new Option(entry.style.name)));
  fitView();setText('requestNote','');$('art').querySelector('aside').scrollTop=0;
  for(const [j,key] of ['streets','ridges','rivers','people'].entries())$(key+'Panel').hidden=j!==i;
  $('popArea').hidden=i!==3;$('hydro').hidden=i!==2;$('population').hidden=i!==3;
@@ -533,11 +567,11 @@ function scene(i){
  for(const [name,lat,lon,km,country,local] of spots[i]||[]){
   const button=document.createElement('button');button.textContent=name;
   button.onclick=async()=>{$('place').value='';$('alat').value=lat;$('alon').value=lon;$('km').value=km;
-   await $('locate').onclick();if(mode===i&&loaded===lat+','+lon){$('artName').value=name;$('subtitle').value=country;$('localTitle').value=local||'';draw()}};
+   if(await loadLocation()&&mode===i){$('artName').value=name;$('subtitle').value=country;$('localTitle').value=local||'';showPlace(name,lat,lon);draw()}};
   $('spots').append(button);
  }
 }
-let loaded='';
+
 $('centreLayer').onclick=()=>{
  const features=window.posterFeatures();if(!features.length)return status('Import your own layer in Map studio first.');
  let x=Infinity,y=Infinity,r=-Infinity,t=-Infinity;
@@ -783,6 +817,7 @@ function paintRegion(){
 
 let originX,originY,pw,ph;
 function draw(full=false){
+ if(mode<2)frame=centre.map(formatCoord).join('  |  ');
  const [px,py]=formats(),scale=full===true?1:Math.min(1,1550/Math.max(px,py));
  const width=pw=1000*Math.sqrt(px/py*1.32),height=ph=width*py/px;
  poster.width=Math.round(px*scale);poster.height=Math.round(py*scale);g.scale(poster.width/width,poster.height/height);marks=[];

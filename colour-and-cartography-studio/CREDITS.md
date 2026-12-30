@@ -48,3 +48,7 @@ The additional typefaces come from [Google Fonts](https://github.com/google/font
 Albert Sans, Bricolage Grotesque, DM Sans, Epilogue, Figtree, Fraunces, Gabarito, Hanken Grotesk, Inclusive Sans, Instrument Sans, Inter, Lexend, Manrope, Onest, Open Sans, Outfit, Plus Jakarta Sans, Poppins, Roboto, Roboto Mono, Schibsted Grotesk, Sora, Space Grotesk, Urbanist, Work Sans.
 
 The selection draws on [Creative Boom](https://www.creativeboom.com/news/15-typefaces-designers-cant-stop-using-or-admiring-in-2026/) and [Henu](https://henu.at/trending-google-fonts).
+
+## Area templates
+
+The additional street examples use [OpenFreeMap](https://openfreemap.org/) vector tiles, © OpenMapTiles and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under ODbL. Mount Fuji, Grand Canyon and Reggio di Calabria use [Terrain Tiles](https://github.com/tilezen/joerd/blob/master/docs/attribution.md) from Mapzen / AWS, including NASA SRTM, USGS and contributors. The seven ridgeline styles were created by Jess Godfrey.
