@@ -69,6 +69,99 @@ let geo,mode=0,serial=0,roadMap,brisbane,terrain,region,marks=[],land,frame,stat
 const presets=[null,['#264653','#287271','#2A9D8F','#8AB17D'],['#501635','#B4442D','#E68952','#FFCE72'],['#171C58','#1648BD','#859BFF','#AECE40'],['#1D292F','#536069','#818D91','#B4AB97']];
 const setText=(id,t)=>$(id).textContent=t;
 const status=t=>{statusText=t;setText('artStatus',t)};
+const roles=['Streets','Water','Parks','Buildings','Background','Lettering'];
+let choices=[],activeRole=0,overrides={},lastKey='';
+const picked=()=>choices.find(p=>p.id===val('coloursArt'))||choices[0];
+const neutral=()=>['#F8F5EB','#102536','#FFFFFF'][idx('aPaper')];
+const contrast=h=>ColourEngine.textOn(h).toUpperCase()==='#FFFFFF'?'#F8F5EB':'#183342';
+function defaults(){
+ const p=picked(),v=p.values;
+ const ordered=v.slice().sort((a,b)=>ColourEngine.light(a)-ColourEngine.light(b));
+ const saved=p.id.startsWith('saved-');
+ const bg=saved?ordered.at(-1):neutral();
+ const dark=ColourEngine.light(bg)<55;
+ const road=dark?ordered.at(-1):ordered[0];
+ const accents=v.filter(h=>h!==road&&h!==bg);
+ const tones=accents.length?accents:[road];
+ return [road,tones.at(-1),tones[0],tones[Math.floor(tones.length/2)],bg,contrast(overrides[4]||bg)];
+}
+function assignment(){
+ return defaults().map((h,i)=>overrides[i]||h);
+}
+function enableLayer(i){
+ const toggle=['','water','parks','blocks'][i];if(toggle)$(toggle).checked=true;
+}
+function showRoles(){
+ const p=picked(),v=assignment();
+ $('layerRoles').replaceChildren();
+ roles.forEach((name,i)=>{
+  if(mode!==0&&i<4)return;
+  const row=document.createElement('div'),btn=document.createElement('button'),dot=document.createElement('input');
+  row.className='layerRow';btn.type='button';btn.textContent=name;btn.setAttribute('aria-pressed',activeRole===i);
+  const code=document.createElement('code');code.textContent=v[i];btn.append(code);
+  btn.onclick=()=>{activeRole=i;showRoles()};
+  dot.type='color';dot.value=v[i];dot.setAttribute('aria-label','Custom '+name.toLowerCase()+' colour');
+  dot.oninput=()=>{enableLayer(i);overrides[i]=dot.value.toUpperCase();code.textContent=overrides[i];redraw()};
+  dot.onchange=()=>{activeRole=i;showRoles()};
+  row.append(btn,dot);$('layerRoles').append(row);
+ });
+ $('artSwatches').replaceChildren();
+ p.values.forEach((h,i)=>{
+  const b=document.createElement('button');b.type='button';b.style.backgroundColor=h;
+  const name=[p.names?.[i],h].filter(Boolean).join(' · ');
+  b.title=name;b.setAttribute('aria-label',name+' for '+roles[activeRole]);b.setAttribute('aria-pressed',h===v[activeRole]);
+  b.onclick=()=>{
+   overrides[activeRole]=h;
+   enableLayer(activeRole);
+   showRoles();redraw();
+  };
+  $('artSwatches').append(b);
+ });
+ setText('roleHint','Select a layer, then a swatch. The colour chip opens a custom picker.');
+ $('applyStudio').disabled=p.id==='current';
+}
+function updatePalette(){
+ const key=picked().id+JSON.stringify(picked().values);
+ if(lastKey!==key){lastKey=key;overrides={}}
+ showRoles();redraw();
+}
+function populatePalettes(){
+ const old=val('coloursArt'),list=$('coloursArt'),[current,...saved]=studio.artPalettes();
+ const built=presets.slice(1).map((values,i)=>({values,id:'theme-'+i,name:['Estuary','Canyon','Alpine','Graphite'][i]}));
+ choices=[current,...saved,...built];list.replaceChildren(new Option('Current · '+current.name,'current'));
+ for(const [title,items] of [['My palettes',saved],['Map presets',built]]){
+  if(!items.length)continue;
+  const group=document.createElement('optgroup');group.label=title;
+  items.forEach(p=>group.append(new Option(p.name,p.id)));list.append(group);
+ }
+ if(choices.some(p=>p.id===old))list.value=old;
+ setText('savedNotice',saved.length?'':'Save a palette in Colour Studio to see it here in this browser.');
+ updatePalette();
+}
+$('coloursArt').onchange=updatePalette;
+$('resetRoles').onclick=()=>{overrides={};showRoles();redraw()};
+$('aPaper').onchange=()=>{overrides[4]=neutral();showRoles();redraw()};
+$('applyStudio').onclick=()=>{
+ const p=picked();studio.applyArtPalette(p.id,p.name,p.values);
+ $('art').close();
+};
+const typefaces=['Georgia,serif','Arial,sans-serif','monospace','"Amatic SC"','"Bonheur Royale"'];
+let fontToken=0;
+async function loadTitleFont(){
+ const token=++fontToken,n=idx('fontArt');
+ const buttons=[$('artDownload'),$('printArt')];
+ buttons.forEach(b=>b.disabled=n>2);
+ try{
+  if(n>2)await document.fonts.load((n===3?'700':'400')+' 64px '+typefaces[n]);
+ }catch{if(token===fontToken){$('fontArt').selectedIndex=0;setText('requestNote','Font unavailable. Using serif.')}}
+ finally{if(token===fontToken){buttons.forEach(b=>b.disabled=false);redraw()}}
+}
+$('fontArt').oninput=loadTitleFont;
+for(const el of $('art').querySelectorAll('input[type=range]')){
+ const out=document.createElement('output');out.htmlFor=el.id;out.value=el.value;el.before(out);
+ el.oninput=()=>out.value=el.value;
+}
+
 const cityName=c=>c[0]+' · '+c[1]+' ('+c[3]+', '+c[2]+')';
 function init(){
  geo=window.geography;
@@ -83,7 +176,7 @@ function init(){
  };
 }
 $('artBtn').onclick=()=>{
- if(!geo)init();
+ if(!geo)init();populatePalettes();
  $('art').showModal();if(!roadMap)choose(0);else draw();
 };
 $('art').onclose=()=>{if($('art').open)return;serial++;$('locate').disabled=false};
@@ -104,11 +197,11 @@ function example(){
  draw();
 }
 function choose(i){
- scene(i);serial++;mode=i;$('locate').disabled=false;
+ scene(i);serial++;mode=i;activeRole=i?4:0;showRoles();$('locate').disabled=false;
  [...$('formats').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
  $('localArt').hidden=i>1;$('regionArt').hidden=i<2;
  const [a,b,x,y]=[['Street weight','Street detail',40,83],['Vertical relief','Number of ridges',52,48],['River weight','Tributary detail',47,86],['Tower height','Viewing angle',52,50]][i];
- setText('aLabel',a);setText('bLabel',b);$('strength').value=x;$('detail').value=y;
+ setText('aLabel',a);setText('bLabel',b);$('strength').value=x;$('detail').value=y;for(const el of $('art').querySelectorAll('input[type=range]'))el.previousElementSibling.value=el.value;
  setText('provider',i?'AWS Terrain Tiles':'OpenFreeMap');
  if(i<2)example();
  else{
@@ -357,16 +450,16 @@ function towers(shape,project,head){
 }
 
 function paintStreets(){
- const {paths,x,y,span}=roadMap,k=W/span;
+ const {paths,x,y,span}=roadMap,k=W/span,[road,water,parks,buildings]=assignment();
  g.translate(W/2-k*x,H/2-k*y);g.scale(k,k);g.lineCap='round';
  let count=0;
  for(const [rank,path,ox,oy] of paths){
   if(rank===-3&&!checked('parks')||rank===-2&&!checked('blocks')||rank===-1&&!checked('rails')||rank===6&&!checked('paths')||[0,1].includes(rank)&&!checked('water')||rank>=2&&rank<5-Math.round(b*3))continue;
   g.save();g.beginPath();g.rect(ox,oy,1,1);g.clip();
-  if([-3,-2,0].includes(rank)){g.fillStyle=rank===-3?C.at(-2):rank===-2?ink:C.at(-1);g.globalAlpha=rank===0?.6:.2;g.fill(path,'evenodd')}
+  if([-3,-2,0].includes(rank)){g.fillStyle=rank===-3?parks:rank===-2?buildings:water;g.fill(path,'evenodd')}
   else{
    if(rank===-1)g.setLineDash([4/k,2/k]);
-   g.strokeStyle=rank===-1?ink:rank===1?C.at(-1):C[Math.floor(Math.max(0,5-rank)*(C.length-1)/4)];
+   g.strokeStyle=rank===-1?ink:rank===1?water:road;
    g.lineWidth=([0,1,.45,.85,1.8,3,.32][rank]||1.4)*(.3+a*2.7)/k;g.stroke(path);count++}
   g.restore();
  }
@@ -462,10 +555,9 @@ function draw(full=false){
  const [px,py]=formats(),scale=full===true?1:Math.min(1,1550/Math.max(px,py));
  const width=pw=1000*Math.sqrt(px/py*1.32),height=ph=width*py/px;
  poster.width=Math.round(px*scale);poster.height=Math.round(py*scale);g.scale(poster.width/width,poster.height/height);marks=[];
- paper=['#F8F5EB','#102536','#fff'][idx('aPaper')];ink=paper==='#102536'?'#EFF5EE':'#183342';
- C=(presets[idx('coloursArt')]||studio.colours()).slice();
- if(paper==='#102536')C=C.map(h=>'#'+h.slice(1).match(/../g).map(n=>Math.round(parseInt(n,16)*.74+66).toString(16).padStart(2,'0')).join(''));
- a=num('strength')/100;b=num('detail')/100;
+ const rolesNow=assignment();paper=rolesNow[4];ink=rolesNow[5];
+ C=picked().values.slice();
+  a=num('strength')/100;b=num('detail')/100;
  const title=checked('caption'),layout=idx('layout'),local=checked('showLocal')&&val('localTitle'),padding=num('margin')*.95;
  const block=title&&layout<4?Math.min(height*.32,156+(local?45:0)):0;
  W=width-padding*2;H=height-2*padding-block-32;
@@ -482,13 +574,13 @@ function draw(full=false){
  const hydro=mode===2&&basins&&idx('riverView')>=2,pop=mode===3&&grid;
  if(title){
   const centre=layout===3?padding+12:width/2,base=layout===3?padding+block*.5:height-padding-96;
-  const font=['Georgia,serif','Arial,sans-serif','monospace'][idx('fontArt')];
+  const font=typefaces[idx('fontArt')],face=idx('fontArt');
   if(layout===2||layout===4){
    g.fillStyle=layout===2?ink:paper+'ec';g.fillRect(padding,base-66-(local?44:0),W,145+(local?44:0));
    g.fillStyle=layout===2?paper:ink;
   }
   if(layout===3)g.textAlign='left';
-  g.font='600 '+(28+num('letterSize')*.56)+'px '+font;
+  g.font=(face===4?'400 ':face===3?'700 ':'600 ')+(28+num('letterSize')*.56)*(face>=3?1.16:1)+'px '+font;
   g.letterSpacing=layout===1?'10px':'0px';g.fillText(layout===1?val('artName').toUpperCase():val('artName'),centre,base,W-30);
   g.letterSpacing='0px';g.font='600 20px Arial';
   const sub=val('subtitle')||['City streets','Ridgelines',hydro?'Watersheds':'River network',pop?'Population density · 2020':'City population'][mode];
@@ -498,7 +590,7 @@ function draw(full=false){
  }
  g.fillStyle=ink;g.textAlign='center';
  const credit=['OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors · openstreetmap.org/copyright','Terrain Tiles · Mapzen / AWS · NASA SRTM, USGS & contributors · github.com/tilezen/joerd',hydro?'HydroBASINS © WWF · HydroSHEDS · Lehner & Grill (2013) · Natural Earth':'Natural Earth · Rivers and lake centerlines',pop?'WorldPop 2020 · University of Southampton · CC BY 4.0 · Esri · Natural Earth':'Natural Earth · Populated places · POP_MAX estimates'][mode];
- g.font='15px Arial';g.fillText(credit,width/2,height-11,width-30);
+ g.fillStyle=contrast(paper);g.font='12px Arial';g.fillText(credit,width/2,height-11,width-30);
  $('artCredit').innerHTML=(hydro?'<a href="https://www.hydrosheds.org/products/hydrobasins">HydroBASINS</a> · ':pop?'<a href="https://www.worldpop.org/">WorldPop 2020</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · ':'')+['<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>','<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles sources</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>'][mode];
  for(const link of $('artCredit').querySelectorAll('a')){link.target='_blank';link.rel='noopener'}
  $('customPage').hidden=idx('ratio')!==9;

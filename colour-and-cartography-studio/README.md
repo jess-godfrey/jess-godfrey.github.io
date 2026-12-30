@@ -20,3 +20,4 @@ Choose Make map art under Field Tools. Drag the preview or use arrows to move. Z
 - Select Esri & John Nelson in Field Tools to open the original ArcGIS Pro items.
 
 Online services receive the requested tile coordinates, regional dataset or bounding box. Uploaded files are processed locally. See CREDITS.md for sources. Preserve attribution when sharing posters.
+

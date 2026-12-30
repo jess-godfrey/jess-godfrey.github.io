@@ -33,3 +33,7 @@
 - [HydroBASINS](https://www.hydrosheds.org/products/hydrobasins), © WWF. Lehner, B. and Grill, G. (2013), Global river hydrography and network routing, Hydrological Processes 27, 2171–2186. The dataset is loaded on demand or provided by the user. Review the provider's terms and retain attribution in derived artwork.
 - Lerc JS 3.0.0, © Esri, Apache License 2.0, distributed unmodified. See LICENSE-Lerc.txt.
 - Workflow inspiration from [Cartography Studio](https://cartography-studio.netlify.app/) and [MapToPoster](https://github.com/originalankur/maptoposter).
+
+## Poster typefaces
+
+Amatic SC Bold and Bonheur Royale Regular are bundled unmodified from Google Fonts under the SIL Open Font License 1.1. See amaticsc-OFL.txt and bonheurroyale-OFL.txt for attribution and terms.
