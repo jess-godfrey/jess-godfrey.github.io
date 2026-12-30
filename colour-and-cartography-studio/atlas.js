@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id),val=id=>$(id).value,report=t=>$('issue')
 function openTool(map){
  $('photoPanel').hidden=map;$('mapPanel').hidden=!map;
  $('toolTitle').textContent=map?'Map studio':'Palette from photo';
- report('');$('atlas').showModal();if(map)draw();
+ report('');$('atlas').showModal();if(map){$('mapSearch').value='';mapChoices();draw()}
 }
 $('photoBtn').onclick=()=>openTool(false);$('mapBtn').onclick=()=>openTool(true);
 const canvas=$('picture'),ctx=canvas.getContext('2d',{willReadFrequently:true});
@@ -117,8 +117,26 @@ function node(tag,props,parent,text){
  const el=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(props))el.setAttribute(k,v);
  if(text!=null)el.textContent=String(text);parent?.append(el);return el;
 }
+let mapOptions=[];
+function mapChoices(){
+ const list=$('look'),old=list.value,q=val('mapSearch').trim().toLowerCase();
+ const [current,...library]=studio.artPalettes();
+ const themes=palettes.slice(1).map((values,i)=>({name:['Estuary','Canyon','Alpine'][i],values,group:'Map presets',id:'theme-'+i}));
+ mapOptions=[current,...library,...themes];
+ list.replaceChildren(new Option('Current · '+current.name,'current'));
+ const groups=new Map();
+ for(const p of [...library,...themes]){
+  if(q&&p.id!==old&&!(p.name+' '+p.group).toLowerCase().includes(q))continue;
+  if(!groups.has(p.group)){const section=document.createElement('optgroup');section.label=p.group;groups.set(p.group,section);list.append(section)}
+  groups.get(p.group).append(new Option(p.name,p.id));
+ }
+ if(mapOptions.some(p=>p.id===old))list.value=old;
+}
+$('mapSearch').oninput=e=>{e.stopPropagation();mapChoices()};
+document.addEventListener('publishedpalettes',()=>{if($('atlas').open&&!$('mapPanel').hidden){mapChoices();draw()}});
 function draw(){
- const colours=palettes[$('look').selectedIndex]||studio.colours(),n=colours.length;
+ const colours=mapOptions.find(p=>p.id===val('look'))?.values||studio.colours(),n=colours.length;
+ $('mapStrip').replaceChildren(...colours.map(h=>{const el=document.createElement('i');el.style.background=h;el.title=h;return el}));
  const values=data.map(f=>f.properties[val('field')]),valid=v=>v!=null&&String(v).trim()!=='';
  const nums=values.filter(valid).map(Number).filter(Number.isFinite).sort((a,b)=>a-b);
  let mode=$('method').selectedIndex;

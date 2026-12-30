@@ -113,3 +113,17 @@
 #importDialog #importHex{min-height:0;height:74px}
 #importDialog .dialog-actions{position:sticky;bottom:0;background:var(--panel);padding:12px 0;z-index:1}
 @media(max-width:580px){#importDialog .import-pair{grid-template-columns:1fr;gap:2px}}
+
+#foldOutputs .fold-entry{grid-template-columns:auto minmax(0,1fr) auto}
+#foldOutputs .pub-select{display:flex;align-items:center;gap:4px;font-size:12px;margin:0}
+#foldOutputs input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:#287271}
+#reviewStyles{margin:12px 0}#publishDialog{max-width:min(94vw,560px);max-height:90dvh;overflow:auto;padding:24px;overflow-wrap:anywhere}
+#publishDialog pre{white-space:pre-wrap;max-height:22vh;overflow:auto;background:var(--soft);font-size:12px;padding:8px}
+#publishDialog [hidden]{display:none!important}
+#publicList{max-height:150px;overflow:auto;font-size:13px}
+#settings #mapSearch{width:100%;min-width:0;padding:7px 8px;border-radius:6px;border:1px solid var(--line);font:13px system-ui;background:var(--panel);color:var(--ink)}
+#mapStrip{display:flex;height:15px;border-radius:4px;overflow:hidden;margin-bottom:12px}
+#mapStrip i{flex:1}
+#popSpots{display:flex;flex-wrap:wrap;gap:5px;margin:9px 0}
+#popSpots button{font-size:12px;border:0;background:var(--soft);color:var(--ink);border-radius:6px;padding:7px}
+#popSpots button[aria-pressed=true],#popSpots button:hover{background:#287271;color:white}

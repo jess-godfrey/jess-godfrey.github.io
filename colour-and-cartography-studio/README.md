@@ -34,3 +34,11 @@ Choose Manage Fold Styles in the palette library. Copy one saved palette with + 
 In Make map art, open Palette & layers. Search by name or collection, then choose the palette in the list. Use in Colour Studio loads the original palette type.
 
 Import palette accepts pasted colours and JSON files. The preview shows the order that will be applied. Name each colour, drag the coloured handles or use the arrow buttons. Replacing the pasted source rebuilds the preview. Choose Qualitative to retain exact colours. Under Pick from photo, choose a file or paste a screenshot with Ctrl+V. Name and arrange swatches before using the palette. Extract starts a fresh selection.
+
+## Publish selected Fold Styles
+
+Under Manage Fold Styles, tick Publish beside each private style you want to share, then select Review for GitHub. Check the names, colours and settings in the preview. Open GitHub draft sends only that batch to GitHub. Sign in with repository write access, confirm the JSON is present and commit the new file to main under _data/fold_styles. For larger batches, or if the editor is empty, download the selection and use Upload on GitHub instead. Keep the generated unique filename.
+
+GitHub Pages builds published-styles.json from these batches. Refresh the public collection after deployment. The standalone app can use Refresh from GitHub Pages when online. A private deletion never removes a published copy. Change or delete the corresponding batch in the repository to update the collection. Previous versions remain in Git history.
+
+Map Studio and Map Art share published styles, private styles, saved palettes and presets. In Map Art, Page & paper includes a full-page map with an adjustable fade behind the title. 3D population preset buttons request WorldPop density for the selected area. Dubai and Lagos use circular views. Europe uses a regional window. Other shortcuts use country outlines.

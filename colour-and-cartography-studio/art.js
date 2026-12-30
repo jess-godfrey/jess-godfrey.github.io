@@ -77,7 +77,7 @@ const contrast=h=>ColourEngine.textOn(h).toUpperCase()==='#FFFFFF'?'#F8F5EB':'#1
 function defaults(){
  const p=picked(),v=p.values;
  const ordered=v.slice().sort((a,b)=>ColourEngine.light(a)-ColourEngine.light(b));
- const saved=p.id.startsWith('saved-')||p.id.startsWith('fold-');
+ const saved=p.id.startsWith('saved-')||p.id.startsWith('fold-')||p.id.startsWith('public-');
  const bg=saved?ordered.at(-1):neutral();
  const dark=ColourEngine.light(bg)<55;
  const road=dark?ordered.at(-1):ordered[0];
@@ -144,6 +144,7 @@ function populatePalettes(){
  const built=presets.slice(1).map((values,i)=>({values,id:'theme-'+i,group:'Map presets',name:['Estuary','Canyon','Alpine','Graphite'][i]}));
  choices=[...studio.artPalettes(),...built];$('artFind').value='';filterArtPalettes();updatePalette();
 }
+document.addEventListener('publishedpalettes',()=>{if($('art').open)populatePalettes()});
 $('artFind').oninput=filterArtPalettes;
 $('coloursArt').onchange=updatePalette;
 $('resetRoles').onclick=()=>{overrides={};showRoles();redraw()};
@@ -261,7 +262,33 @@ $('locate').onclick=async()=>{
  finally{if(token===serial)$('locate').disabled=false}
 };
 $('region').onchange=setRegion;
+let specialArea=false;
+const shortcuts=[
+ ['United Arab Emirates','ARE','الإمارات العربية المتحدة'],
+ ['Dubai',null,'دبي',25.16,55.3,75,'United Arab Emirates'],
+ ['Egypt','EGY','مصر'],['India','IND','भारत'],['Japan','JPN','日本'],
+ ['United Kingdom','GBR',''],['Europe',null,'',48.5,11,2900,'Europe'],['Lagos',null,'',6.6,3.4,110,'Nigeria']
+];
+for(const [name,code,local,lat,lon,km,country] of shortcuts){
+ const btn=document.createElement('button');btn.textContent=name;btn.type='button';$('popSpots').append(btn);
+ btn.onclick=()=>{
+  if(code){$('region').value=code;setRegion()}
+  else{
+   serial++;grid=null;fitView();specialArea=true;
+   const dy=km/222.64,dx=dy/Math.cos(lat*rad);
+   const ring=name==='Europe'?[[lon-dx,lat-dy],[lon+dx,lat-dy],[lon+dx,lat+dy],[lon-dx,lat+dy],[lon-dx,lat-dy]]:
+    Array.from({length:121},(_,i)=>[lon+dx*Math.cos(pi*i/60),lat+dy*Math.sin(pi*i/60)]);
+   region=['area',name,[ring]];land=region[2];$('region').selectedIndex=-1;
+   setText('regionNote',name==='Europe'?'Regional window · 2,900 km across':km+' km across · circular view');
+  }
+  $('artName').value=name;$('localTitle').value=local;$('subtitle').value=country===name?'':country||'';
+  for(const b of $('popSpots').children)b.setAttribute('aria-pressed',b===btn);
+  draw();return $('getPop').onclick();
+ };
+}
 function setRegion(){
+ specialArea=false;$('localTitle').value='';$('subtitle').value='';
+ for(const b of $('popSpots').children)b.setAttribute('aria-pressed','false');
  serial++;fitView();grid=null;basins=null;setText('requestNote','');$('riverView').selectedIndex=0;
  region=geo.countries.find(c=>c[0]===val('region'));
  $('artName').value=region[1];land=region[2];
@@ -304,7 +331,7 @@ const spots=[
 function scene(i){
  fitView();setText('requestNote','');$('art').querySelector('aside').scrollTop=0;
  for(const [j,key] of ['streets','ridges','rivers','people'].entries())$(key+'Panel').hidden=j!==i;
- $('hydro').hidden=i!==2;$('population').hidden=i!==3;
+ $('popArea').hidden=i!==3;$('hydro').hidden=i!==2;$('population').hidden=i!==3;
  $('spots').replaceChildren();$('localTitle').value='';$('subtitle').value='';
  for(const [name,lat,lon,km,country,local] of spots[i]||[]){
   const button=document.createElement('button');button.textContent=name;
@@ -432,8 +459,8 @@ $('getBasin').onclick=()=>service('getBasin',async()=>{
  return ()=>{basins=rings;$('riverView').selectedIndex=2;setText('requestNote','HydroBASINS · level '+level+' · '+code.toUpperCase()+' · clipped to selected country.')};
 });
 function towers(shape,project,head){
- const density=!!grid,points=(density?gridCells():geo.cities.filter(c=>c[1]===region[0]&&c[4]>0)).map(c=>[...project(c[2],c[3]),c]).filter(([x,y])=>{
-  if(!density)return true;
+ const density=!!grid,points=(density?gridCells():geo.cities.filter(c=>(specialArea||c[1]===region[0])&&c[4]>0)).map(c=>[...project(c[2],c[3]),c]).filter(([x,y])=>{
+  if(!density&&!specialArea)return true;
   const p=new DOMPoint(x,y).matrixTransform(g.getTransform());return g.isPointInPath(shape,p.x,p.y);
  }).sort((p,q)=>p[1]-q[1]);
  const max=Math.max(1,...points.map(p=>p[2][4])),angle=num('sun')*rad,light=num('altitude')*rad;
@@ -457,7 +484,7 @@ function towers(shape,project,head){
 }
 
 function paintStreets(){
- const {paths,x,y,span}=roadMap,k=W/span,[road,water,parks,buildings]=assignment();
+ const {paths,x,y,span}=roadMap,k=(checked('edgeMap')||idx('layout')===4)?Math.max(W/span,H/(2*Math.min(y,2-y))):W/span,[road,water,parks,buildings]=assignment();
  g.translate(W/2-k*x,H/2-k*y);g.scale(k,k);g.lineCap='round';
  let count=0;
  for(const [rank,path,ox,oy] of paths){
@@ -565,10 +592,11 @@ function draw(full=false){
  const rolesNow=assignment();paper=rolesNow[4];ink=rolesNow[5];
  C=picked().values.slice();
   a=num('strength')/100;b=num('detail')/100;
- const title=checked('caption'),layout=idx('layout'),local=checked('showLocal')&&val('localTitle'),padding=num('margin')*.95;
+ const title=checked('caption'),layout=idx('layout'),local=checked('showLocal')&&val('localTitle'),fullPage=checked('edgeMap')||layout===4,padding=fullPage?0:num('margin')*.95;
+ $('fadeOptions').hidden=!fullPage;$('margin').disabled=fullPage;
  const block=title&&layout<4?Math.min(height*.32,156+(local?45:0)):0;
- W=width-padding*2;H=height-2*padding-block-32;
- originX=padding;originY=padding+(layout===3?block:0);
+ W=width-padding*2;H=fullPage?height:height-2*padding-block-32;
+ originX=padding;originY=padding+(!fullPage&&layout===3?block:0);
  g.fillStyle=paper;g.fillRect(0,0,width,height);
  g.save();g.translate(originX,originY);g.beginPath();g.rect(0,0,W,H);g.clip();
  g.translate(panX*width+W/2,panY*height+H/2);g.scale(zoom,zoom);g.translate(-W/2,-H/2);
@@ -580,9 +608,15 @@ function draw(full=false){
  g.fillStyle=ink;g.textAlign='center';
  const hydro=mode===2&&basins&&idx('riverView')>=2,pop=mode===3&&grid;
  if(title){
-  const centre=layout===3?padding+12:width/2,base=layout===3?padding+block*.5:height-padding-96;
+  const centre=layout===3?padding+32:width/2,base=layout===3?padding+Math.max(local?116:74,block*.5):height-padding-96;
+  if(fullPage){
+   const top=layout===3,reach=Math.max(local?230:180,height*num('fadeReach')/100);
+   const fade=g.createLinearGradient(0,top?0:height,0,top?reach:height-reach);
+   fade.addColorStop(0,paper);fade.addColorStop(.43,paper);fade.addColorStop(1,paper+'00');
+   g.save();g.globalAlpha=num('fadeOpacity')/100;g.fillStyle=fade;g.fillRect(0,0,width,height);g.restore();
+  }
   const font=typefaces[idx('fontArt')],face=idx('fontArt');
-  if(layout===2||layout===4){
+  if(layout===2&&!fullPage){
    g.fillStyle=layout===2?ink:paper+'ec';g.fillRect(padding,base-66-(local?44:0),W,145+(local?44:0));
    g.fillStyle=layout===2?paper:ink;
   }
@@ -597,6 +631,7 @@ function draw(full=false){
  }
  g.fillStyle=ink;g.textAlign='center';
  const credit=['OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors · openstreetmap.org/copyright','Terrain Tiles · Mapzen / AWS · NASA SRTM, USGS & contributors · github.com/tilezen/joerd',hydro?'HydroBASINS © WWF · HydroSHEDS · Lehner & Grill (2013) · Natural Earth':'Natural Earth · Rivers and lake centerlines',pop?'WorldPop 2020 · University of Southampton · CC BY 4.0 · Esri · Natural Earth':'Natural Earth · Populated places · POP_MAX estimates'][mode];
+ if(fullPage){g.save();g.globalAlpha=.8;g.fillStyle=paper;g.fillRect(0,height-25,width,25);g.restore()}
  g.fillStyle=contrast(paper);g.font='12px Arial';g.fillText(credit,width/2,height-11,width-30);
  $('artCredit').innerHTML=(hydro?'<a href="https://www.hydrosheds.org/products/hydrobasins">HydroBASINS</a> · ':pop?'<a href="https://www.worldpop.org/">WorldPop 2020</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · ':'')+['<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>','<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles sources</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>'][mode];
  for(const link of $('artCredit').querySelectorAll('a')){link.target='_blank';link.rel='noopener'}

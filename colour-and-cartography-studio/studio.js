@@ -1,4 +1,4 @@
-/* Colour and Cartography Studio v3.2 — independent interface and workflows. */
+/* Colour and Cartography Studio v3.3 — independent interface and workflows. */
 (function(){
 'use strict';
 const E=ColourEngine,$=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
@@ -34,11 +34,94 @@ function addFolds(items){
  $('foldMessage').textContent=count?'Added '+count+' to Fold Styles.':'Already in Fold Styles.';
  return true;
 }
+let published=[];
+const publicGroup='Published Fold Styles';
+const repoURL='https://github.com/jess-godfrey/jess-godfrey.github.io/';
+const pageURL='https://jess-godfrey.github.io/colour-and-cartography-studio/';
+const cacheKey=KEY+'-public-v1';
+function publicRecord(p){
+ const palette=E.validState(p.palette);
+ return {name:p.name,palette};
+}
+function publicSignature(p){return JSON.stringify(publicRecord(p))}
+function parsePublished(data){
+ const unique=new Set(),items=[];
+ for(const batch of Object.values(data||{})){
+  if(!Array.isArray(batch?.foldStyles))continue;
+  for(const p of batch.foldStyles){
+   try{
+    const f=readFold(p),key=publicSignature(f);
+    if(!unique.has(key)){unique.add(key);items.push({...f,id:'public-'+items.length})}
+   }catch{}
+  }
+ }
+ return items;
+}
+async function syncPublished(){
+ const file=location.protocol==='file:';
+ try{
+  const r=await fetch((file?pageURL:'./')+'published-styles.json',{cache:'no-store'});
+  if(!r.ok)throw Error();
+  const data=await r.json();published=parsePublished(data);
+  try{localStorage.setItem(cacheKey,JSON.stringify(data))}catch{}
+  $('publicStatus').textContent=published.length+' published styles · up to date';
+ }catch{
+  $('publicStatus').textContent='Could not refresh published styles. Showing the last available collection.';
+ }
+ $('presetCount').textContent=presets.length+published.length;
+ renderLibrary();renderPublication();
+ document.dispatchEvent(new Event('publishedpalettes'));
+}
+function renderPublication(){
+ const signs=new Set(published.map(publicSignature));
+ $('publicList').replaceChildren();
+ for(const p of published){
+  const el=document.createElement('div');el.textContent=p.name+' · '+p.palette.mode;$('publicList').append(el);
+ }
+ for(const input of $('foldOutputs').querySelectorAll('[data-publish]')){
+  const done=signs.has(publicSignature(folds[+input.dataset.publish]));
+  input.disabled=done;if(done)input.checked=false;
+  input.parentElement.title=done?'Already published':'Select for publishing';
+  input.nextElementSibling.textContent=done?'Public':'Publish';
+ }
+ selectionChanged();
+}
+function chosenStyles(){
+ return [...$('foldOutputs').querySelectorAll('[data-publish]:checked:not(:disabled)')].map(input=>publicRecord(folds[+input.dataset.publish]));
+}
+function selectionChanged(){
+ const n=chosenStyles().length;$('reviewStyles').disabled=!n;
+ $('reviewStyles').textContent='Review for GitHub ('+n+')';
+}
+$('foldOutputs').onchange=selectionChanged;
+$('refreshPublic').onclick=syncPublished;
+$('reviewStyles').onclick=()=>{
+ const foldStyles=chosenStyles();if(!foldStyles.length)return;
+ const filename='fold_'+Date.now()+'_'+crypto.randomUUID().slice(0,8)+'.json';
+ const body=JSON.stringify({foldStyles});
+ $('publishNames').replaceChildren();
+ for(const p of foldStyles){
+  const row=document.createElement('li');
+  row.textContent=p.name+' · '+p.palette.mode+' · '+p.palette.colours.length+' source colours';
+  $('publishNames').append(row);
+ }
+ $('batchFile').textContent=filename;
+ $('publicJSON').textContent=JSON.stringify({foldStyles},null,2);
+ const link=$('openGithub'),url=repoURL+'new/main/_data/fold_styles?filename='+filename+'&value='+encodeURIComponent(body);
+ link.hidden=url.length>7000;
+ $('uploadNote').textContent=link.hidden?'This selection is large. Download the file, then upload it to GitHub.':'Check that the GitHub editor contains the selected JSON before committing. If it is blank, use the file upload instead.';
+ $('downloadBatch').onclick=()=>download(body,filename,'application/json');
+ link.onclick=()=>window.open(url,'_blank','noopener,noreferrer');
+ $('uploadBatch').href=repoURL+'upload/main/_data/fold_styles';
+ $('publishDialog').showModal();
+};
+try{published=parsePublished(JSON.parse(localStorage.getItem(cacheKey)||'{}'))}catch{}
+
 function showFoldManager(){
- const row=(p,i,remove)=>`<div class="fold-entry"><div><strong>${esc(p.name)}</strong> <small>${esc(p.palette.mode)}</small><div class="preset-strip">${(p.palette.mode==='bivariate'?E.grid(p.palette).flat():E.ramp(p.palette)).map(c=>'<i style="background:'+c+'"></i>').join('')}</div></div><button class="quiet" ${remove?'data-unfold':'data-fold'}="${i}">${remove?'Remove':'+ Fold Style'}</button></div>`;
+ const row=(p,i,remove)=>`<div class="fold-entry">${remove?`<label class="pub-select"><input type="checkbox" data-publish="${i}" aria-label="Publish ${esc(p.name)}"><span>Publish</span></label>`:''}<div><strong>${esc(p.name)}</strong> <small>${esc(p.palette.mode)}</small><div class="preset-strip">${(p.palette.mode==='bivariate'?E.grid(p.palette).flat():E.ramp(p.palette)).map(c=>'<i style="background:'+c+'"></i>').join('')}</div></div><button class="quiet" ${remove?'data-unfold':'data-fold'}="${i}">${remove?'Remove':'+ Fold Style'}</button></div>`;
  $('foldInputs').innerHTML=saved.map((p,i)=>row(p,i,false)).join('')||'<p>Use Save palette to add a palette first.</p>';
  $('foldOutputs').innerHTML=folds.map((p,i)=>row(p,i,true)).join('')||'<p>No Fold Styles yet.</p>';
- $('foldAll').disabled=!saved.length;$('downloadFolds').disabled=!folds.length;
+ $('foldAll').disabled=!saved.length;$('downloadFolds').disabled=!folds.length;renderPublication();
 }
 $('foldManager').onclick=()=>{$('foldMessage').textContent='';showFoldManager();$('foldDialog').showModal()};
 $('foldDialog').onclick=e=>{
@@ -99,7 +182,7 @@ function initialise(){
  try{saved=JSON.parse(localStorage.getItem(SAVED)||'[]').filter(p=>p&&p.palette).slice(0,100).map(p=>({id:p.id,name:String(p.name).slice(0,100),palette:E.validState(p.palette)}));}catch{saved=[];}
  try{const raw=location.hash.startsWith('#palette=')?JSON.parse(decodeURIComponent(location.hash.slice(9))):JSON.parse(localStorage.getItem(KEY)||'null');if(raw)state=E.validState(raw.palette||raw);}catch{toast('The saved palette could not be loaded. A fresh palette is ready.');}
  view=state.mode;try{if(localStorage.getItem(KEY+'-theme')==='dark')document.body.classList.add('dark');}catch{}
- const groups=[...new Set(presets.map(p=>p.group))];$('collection').insertAdjacentHTML('beforeend','<option value="saved">My palettes</option><option value="Fold Styles">Fold Styles</option>'+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join(''));
+ const groups=[...new Set(presets.map(p=>p.group))];$('collection').insertAdjacentHTML('beforeend','<option value="saved">My palettes</option><option value="Fold Styles">Fold Styles</option><option value="Published Fold Styles">Published Fold Styles</option>'+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join(''));
  $('presetCount').textContent=presets.length;
  $('brandSwatches').innerHTML=[['Brand colours',PALETTE_DATA.brand],['Jess’s greys',PALETTE_DATA.greys]].map(([title,arr])=>`<h3 class="swatch-group-title">${title}</h3>`+arr.map(c=>`<div class="brand-swatch-row"><button class="brand-swatch-use" data-use="${c.hex}" title="Use ${esc(c.name)} in the selected source colour"><i style="background:${c.hex}"></i><span>${esc(c.name)}<code>${c.hex}</code></span></button><button class="copy-swatch" data-copy="${c.hex}" aria-label="Copy ${esc(c.name)} HEX">Copy</button></div>`).join('')).join('');
  bind();render();renderLibrary();
@@ -123,7 +206,7 @@ function render(){
 function renderLibrary(){
  let query=$('search').value.trim().toLowerCase(),collection=$('collection').value,mode=view==='legend'?state.mode:view;
  $('libraryScope').textContent=`${cap(mode)} palettes`;
- let all=[...folds.map(p=>({...p,mode:p.palette.mode,group:'Fold Styles',colours:p.palette.mode==='bivariate'?E.grid(p.palette).flat():E.ramp(p.palette)})),...saved.map(p=>({...p,mode:p.palette.mode,group:'My palettes',colours:p.palette.mode==='bivariate'?E.grid(p.palette).flat():p.palette.colours})),...presets];
+ let all=[...published.map(p=>({...p,mode:p.palette.mode,group:publicGroup,colours:p.palette.mode==='bivariate'?E.grid(p.palette).flat():E.ramp(p.palette)})),...folds.map(p=>({...p,mode:p.palette.mode,group:'Fold Styles',colours:p.palette.mode==='bivariate'?E.grid(p.palette).flat():E.ramp(p.palette)})),...saved.map(p=>({...p,mode:p.palette.mode,group:'My palettes',colours:p.palette.mode==='bivariate'?E.grid(p.palette).flat():p.palette.colours})),...presets];
  all=all.filter(p=>p.mode===mode&&(collection==='all'||(collection==='saved'?p.group==='My palettes':p.group===collection))&&`${p.name} ${p.group}`.toLowerCase().includes(query));
  if(!all.length){$('presetList').innerHTML='<p class="empty-library">No palettes match. Try another collection or palette type.</p>';return;}
  $('presetList').innerHTML=[...new Set(all.map(p=>p.group))].map(g=>`<details class="preset-group" open><summary>${esc(g)} <span class="meta">${all.filter(p=>p.group===g).length}</span></summary>${all.filter(p=>p.group===g).map(p=>`<div class="saved-row"><button class="preset-card ${state.preset===p.id?'active':''}" data-preset="${esc(p.id)}" aria-pressed="${state.preset===p.id}" title="Load ${esc(p.name)}"><span class="preset-strip">${p.colours.map(c=>`<i style="background:${c}"></i>`).join('')}</span><span class="preset-name-row"><span>${esc(p.name)}</span><span class="selected-mark">${state.preset===p.id?'✓':''}</span></span></button>${p.group==='My palettes'?`<button class="delete-saved" data-delete="${esc(p.id)}" aria-label="Remove saved ${esc(p.name)}" title="Remove saved palette">×</button>`:''}</div>`).join('')}</details>`).join('');
@@ -190,9 +273,9 @@ function exportData(format){
  return {text,hint,extension:'stylx',binary:true,payload};
  }
  case 'hex':text=biv?rows.map(r=>r.join(', ')).join('\n'):c.join(', ');hint=biv?'Rows run from high Y to low Y; columns from low X to high X.':'Output colours, in the order shown.';break;
- case 'json':text=JSON.stringify({app:'Colour and Cartography Studio',version:'3.2',palette:state,colours:c,...(biv?{grid:rows}:{}),source_colours:state.colours,exported_at:new Date().toISOString()},null,2);hint='Portable, editable palette project. Import this file to restore settings and colours.';break;
+ case 'json':text=JSON.stringify({app:'Colour and Cartography Studio',version:'3.3',palette:state,colours:c,...(biv?{grid:rows}:{}),source_colours:state.colours,exported_at:new Date().toISOString()},null,2);hint='Portable, editable palette project. Import this file to restore settings and colours.';break;
  case 'csv':text='class,x_class,y_class,hex,red,green,blue,oklab_L,name\n'+c.map((h,i)=>[i+1,biv?i%state.size+1:'',biv?state.size-Math.floor(i/state.size):'',h,...rgb(h),E.light(h).toFixed(4),'"'+colourName(h,i).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"'].join(',')).join('\n');hint='Class indices start at 1. Bivariate rows begin at high Y; explicit X/Y fields remove ambiguity.';break;
- case 'python':text=biv?`# Colour and Cartography Studio v3.2 — bivariate grid\n# Rows: high Y to low Y. Columns: low X to high X.\n${id} = ${JSON.stringify(rows,null,4)}\n\ndef palette_colour(x_class, y_class):\n    """Return HEX for 1-based X and Y classes (low to high)."""\n    if not (1 <= x_class <= ${state.size} and 1 <= y_class <= ${state.size}):\n        raise ValueError("Class indices are outside the grid.")\n    return ${id}[${state.size} - y_class][x_class - 1]\n`:`# Colour and Cartography Studio v3.2\nfrom matplotlib.colors import ListedColormap${qual?'':', LinearSegmentedColormap'}\n\ncolours = [${quoted}]\ncmap_steps = ListedColormap(colours, name=${json(id+'_steps')})\n${qual?'':`# 129 evaluated samples; Matplotlib interpolates between these in RGB.\ncmap = LinearSegmentedColormap.from_list(\n    ${json(id)},\n    ${json(samples)},\n    N=256,\n)\n`}\n# Use cmap_steps for classed data; the first colour represents the lowest class.\n`;hint=biv?'Plain Python lookup; no additional dependency required.':'Requires Matplotlib in the Python environment where you run the code.';break;
+ case 'python':text=biv?`# Colour and Cartography Studio v3.3 — bivariate grid\n# Rows: high Y to low Y. Columns: low X to high X.\n${id} = ${JSON.stringify(rows,null,4)}\n\ndef palette_colour(x_class, y_class):\n    """Return HEX for 1-based X and Y classes (low to high)."""\n    if not (1 <= x_class <= ${state.size} and 1 <= y_class <= ${state.size}):\n        raise ValueError("Class indices are outside the grid.")\n    return ${id}[${state.size} - y_class][x_class - 1]\n`:`# Colour and Cartography Studio v3.3\nfrom matplotlib.colors import ListedColormap${qual?'':', LinearSegmentedColormap'}\n\ncolours = [${quoted}]\ncmap_steps = ListedColormap(colours, name=${json(id+'_steps')})\n${qual?'':`# 129 evaluated samples; Matplotlib interpolates between these in RGB.\ncmap = LinearSegmentedColormap.from_list(\n    ${json(id)},\n    ${json(samples)},\n    N=256,\n)\n`}\n# Use cmap_steps for classed data; the first colour represents the lowest class.\n`;hint=biv?'Plain Python lookup; no additional dependency required.':'Requires Matplotlib in the Python environment where you run the code.';break;
  case 'r':text=biv?`# Colour and Cartography Studio — biscale naming, 1-based X-Y classes\n${id} <- c(\n${rows.flatMap((r,y)=>r.map((h,x)=>`  "${x+1}-${state.size-y}" = "${h}"`)).join(',\n')}\n)\n# biscale::bi_scale_fill(pal = ${id}, dim = ${state.size})\n`:`library(ggplot2)\n${id} <- c(${(qual?c:samples).map(h=>json(h)).join(', ')})\n# ${qual?`scale_fill_manual(values = ${id})`:`scale_fill_gradientn(colours = ${id}, space = "Lab")`}\n# Gradient rendering varies with the receiving tool's interpolation.\n`;hint='Requires ggplot2 (or biscale for a bivariate map).';break;
  case 'css':text=biv||qual?`:root {\n${c.map((h,i)=>`  --${id.replaceAll('_','-')}-${i+1}: ${h};`).join('\n')}\n}`:`:root {\n${c.map((h,i)=>`  --${id.replaceAll('_','-')}-${i+1}: ${h};`).join('\n')}\n}\n\n.palette {\n  background: linear-gradient(90deg, ${samples.join(', ')});\n}\n`;hint=biv?'Variables follow grid row order: high Y first.':'Colours are expressed as sRGB HEX values.';break;
  case 'qgis':
@@ -226,7 +309,7 @@ function download(data,name,type='text/plain'){let u=URL.createObjectURL(data in
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied to clipboard');}catch{const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();try{if(!document.execCommand('copy'))throw Error();toast('Copied to clipboard');}catch{toast('Clipboard unavailable. Use Download file.');}a.remove();}}
 function toast(msg){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').classList.add('visible');toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4000);}
 function showAbout(){
- $('aboutContent').innerHTML=`<p><strong>Colour and Cartography Studio v3.2</strong> is a browser-based workbench for building colour palettes and legends. Pick a terrain palette, extract colours from a photograph or upload local map data.</p><h3>How to use it</h3><p>Choose a palette type and preset, or use Import palette / Paste HEX to start from a colour list. Edit the source colours, choose the number of classes, and review the lightness profile and map preview. Click a source row and then a brand swatch to use it. Save favourites under My palettes; export JSON to back them up.</p><h3>Colour and accessibility checks</h3><p>Oklab calculations follow <a href="https://bottosson.github.io/posts/oklab/" target="_blank" rel="noopener noreferrer">Björn Ottosson’s published matrices</a>. Even lightness sets a target lightness along the ramp; colours outside sRGB lose chroma to retain that lightness and hue. Manual lightness edits create derived colours. HEX quantisation can introduce deviations, particularly very close to black where 8-bit steps are coarse.</p><p>Colour vision previews use the severity-1 matrices of <a href="https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html" target="_blank" rel="noopener noreferrer">Machado, Oliveira &amp; Fernandes (2009)</a>, applied to linear sRGB. Greyscale uses relative luminance. These are approximations. The reported ΔEOK is the minimum OKLab distance (×100) under standard vision and the three simulations. It is a diagnostic, not an accessibility certification or a text contrast score. For bivariate grids, neighbour checks include both axes. Exports always use the unsimulated output colours.</p><h3>Palette sources</h3><p>See CREDITS.md for palette families and methods.</p><h3>GIS exports</h3><p>For ArcGIS Pro: download STYLX and add it under Catalog / Styles / Add / Add Style. The style includes the current scheme and individual output colours. Ramps include continuous and exact fixed class schemes. For bivariate work, use a 2 × 2, 3 × 3 or 4 × 4 grid. You can also use CLR for classed integer rasters, or the exported ArcPy cell for feature layers with an existing matching renderer. These are different workflows. CLR does not create a style item. For QGIS, import the XML in Style Manager. Generated snippets and style files have been checked for syntax and structure; final display in ArcGIS Pro, QGIS, R, GDAL and RustGIS needs local review.</p><h3>Files and privacy</h3><p>Examples and editing work offline. Loading a new street or mountain location sends tile coordinates to OpenFreeMap or AWS Terrain Tiles. Optional density and watershed requests send a country extent to WorldPop or a region request to HydroSHEDS. ArcGIS links open external sites. It sends no palette contents to external APIs. Work and favourites are stored only in this browser; clearing browser data removes them. A copied palette link embeds its palette settings, so share it only with the intended recipients. Native ArcGIS Pro .stylx, CLR and ArcPy exports are supplied. The style writer runs entirely in your browser using the embedded sql.js SQLite engine (MIT licence, included in the package). ArcGIS Pro and QGIS imports require local review in those applications.</p>`;
+ $('aboutContent').innerHTML=`<p><strong>Colour and Cartography Studio v3.3</strong> is a browser-based workbench for building colour palettes and legends. Pick a terrain palette, extract colours from a photograph or upload local map data.</p><h3>How to use it</h3><p>Choose a palette type and preset, or use Import palette / Paste HEX to start from a colour list. Edit the source colours, choose the number of classes, and review the lightness profile and map preview. Click a source row and then a brand swatch to use it. Save favourites under My palettes; export JSON to back them up.</p><h3>Colour and accessibility checks</h3><p>Oklab calculations follow <a href="https://bottosson.github.io/posts/oklab/" target="_blank" rel="noopener noreferrer">Björn Ottosson’s published matrices</a>. Even lightness sets a target lightness along the ramp; colours outside sRGB lose chroma to retain that lightness and hue. Manual lightness edits create derived colours. HEX quantisation can introduce deviations, particularly very close to black where 8-bit steps are coarse.</p><p>Colour vision previews use the severity-1 matrices of <a href="https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html" target="_blank" rel="noopener noreferrer">Machado, Oliveira &amp; Fernandes (2009)</a>, applied to linear sRGB. Greyscale uses relative luminance. These are approximations. The reported ΔEOK is the minimum OKLab distance (×100) under standard vision and the three simulations. It is a diagnostic, not an accessibility certification or a text contrast score. For bivariate grids, neighbour checks include both axes. Exports always use the unsimulated output colours.</p><h3>Palette sources</h3><p>See CREDITS.md for palette families and methods.</p><h3>GIS exports</h3><p>For ArcGIS Pro: download STYLX and add it under Catalog / Styles / Add / Add Style. The style includes the current scheme and individual output colours. Ramps include continuous and exact fixed class schemes. For bivariate work, use a 2 × 2, 3 × 3 or 4 × 4 grid. You can also use CLR for classed integer rasters, or the exported ArcPy cell for feature layers with an existing matching renderer. These are different workflows. CLR does not create a style item. For QGIS, import the XML in Style Manager. Generated snippets and style files have been checked for syntax and structure; final display in ArcGIS Pro, QGIS, R, GDAL and RustGIS needs local review.</p><h3>Files and privacy</h3><p>Examples and editing work offline. Loading a new street or mountain location sends tile coordinates to OpenFreeMap or AWS Terrain Tiles. Optional density and watershed requests send a country extent to WorldPop or a region request to HydroSHEDS. ArcGIS links open external sites. It sends no palette contents to external APIs. Work and favourites are stored only in this browser; clearing browser data removes them. A copied palette link embeds its palette settings, so share it only with the intended recipients. Native ArcGIS Pro .stylx, CLR and ArcPy exports are supplied. The style writer runs entirely in your browser using the embedded sql.js SQLite engine (MIT licence, included in the package). ArcGIS Pro and QGIS imports require local review in those applications.</p>`;
  $('aboutDialog').showModal();
 }
 function switchImportTab(tab){
@@ -261,7 +344,7 @@ function updateImportPreview(){
 function bind(){
  document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>changeMode(b.dataset.mode)));
  $('search').addEventListener('input',renderLibrary);$('collection').addEventListener('change',renderLibrary);
- $('presetList').addEventListener('click',e=>{let b=e.target.closest('[data-preset]');if(b){const p=presets.find(p=>p.id===b.dataset.preset)||saved.find(p=>p.id===b.dataset.preset)||folds.find(p=>p.id===b.dataset.preset);if(p)loadPreset(p);}let d=e.target.closest('[data-delete]');if(d){saved=saved.filter(p=>p.id!==d.dataset.delete);try{localStorage.setItem(SAVED,JSON.stringify(saved));}catch{toast('Unable to update saved palettes.');}renderLibrary();}});
+ $('presetList').addEventListener('click',e=>{let b=e.target.closest('[data-preset]');if(b){const p=presets.find(p=>p.id===b.dataset.preset)||saved.find(p=>p.id===b.dataset.preset)||folds.find(p=>p.id===b.dataset.preset)||published.find(p=>p.id===b.dataset.preset);if(p)loadPreset(p);}let d=e.target.closest('[data-delete]');if(d){saved=saved.filter(p=>p.id!==d.dataset.delete);try{localStorage.setItem(SAVED,JSON.stringify(saved));}catch{toast('Unable to update saved palettes.');}renderLibrary();}});
  $('presetsTab').onclick=()=>libraryView(false);$('swatchesTab').onclick=()=>libraryView(true);
  $('brandSwatches').onclick=e=>{let u=e.target.closest('[data-use]');if(u)setSource(selected,u.dataset.use);};
  document.body.addEventListener('click',e=>{let b=e.target.closest('[data-copy]');if(b)copy(b.dataset.copy);let close=e.target.closest('[data-close]');if(close)$(close.dataset.close).close();});
@@ -310,6 +393,7 @@ function artPalettes(){
   return {id,name,values,names:values.map((h,i)=>palette.names?.[palette.colours[i]===h?i:palette.colours.indexOf(h)]||'')};
  };
  return [item('current',state.name,state),
+ ...published.map(p=>({...item(p.id,p.name,p.palette),group:publicGroup})),
  ...folds.map(p=>({...item(p.id,p.name,p.palette),group:'Fold Styles'})),
  ...saved.map(p=>({...item('saved-'+p.id,p.name,p.palette),group:'My palettes'})),
  ...presets.map(p=>({...item('preset-'+p.id,p.name,fromPreset(p)),group:p.group})),
@@ -317,11 +401,11 @@ function artPalettes(){
 }
 function applyArtPalette(id,name,values){
  if(id==='current')return;
- const record=saved.find(p=>'saved-'+p.id===id)||folds.find(p=>p.id===id)||presets.find(p=>'preset-'+p.id===id);
+ const record=saved.find(p=>'saved-'+p.id===id)||published.find(p=>p.id===id)||folds.find(p=>p.id===id)||presets.find(p=>'preset-'+p.id===id);
  if(record)loadPreset(record);
  else loadPreset({name,mode:'qualitative',exact:true,colours:values.slice(),names:artPalettes().find(p=>p.id===id)?.names});
 }
-window.studio={editRows,colours,loadPreset,artPalettes,applyArtPalette};initialise();
+window.studio={editRows,colours,loadPreset,artPalettes,applyArtPalette};initialise();if(location.protocol!=='file:')syncPublished();
 })();
 
 
