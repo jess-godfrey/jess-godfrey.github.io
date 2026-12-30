@@ -21,3 +21,8 @@ Choose Make map art under Field Tools. Drag the preview or use arrows to move. Z
 
 Online services receive the requested tile coordinates, regional dataset or bounding box. Uploaded files are processed locally. See CREDITS.md for sources. Preserve attribution when sharing posters.
 
+## Saved palettes in Map Art
+
+Open Palette & layers and choose a palette from My palettes. Select a layer name and click a swatch, or choose a custom colour with the chip beside its HEX value. Reset colours clears the layer overrides. Poster assignments last for the session and leave the saved palette intact. Use in Colour Studio opens the selected palette in the editor without transferring the layer overrides.
+
+Saved palettes live in browser storage for that site. To move between browsers or local and hosted copies, export a project as JSON, import it and save it again. Amatic SC and Bonheur Royale are available under Lettering.
