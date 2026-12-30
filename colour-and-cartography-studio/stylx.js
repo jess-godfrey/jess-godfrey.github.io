@@ -40,7 +40,7 @@ function describe(payload){
   add(`${name} · ${colours.length} classes`,fixed(colours));
  }
  // Individual swatches let users reuse the exact output colours in other symbols.
- colours.forEach((h,i)=>add(`${name} · ${String(i+1).padStart(2,'0')} ${h.toUpperCase()}`,rgbColor(h),1));
+ colours.forEach((h,i)=>add(`${name} · ${String(i+1).padStart(2,'0')} ${payload.names?.[i]?payload.names[i]+' ':''}${h.toUpperCase()}`,rgbColor(h),1));
  return items;
 }
 let sqlPromise;
@@ -61,4 +61,3 @@ async function create(payload,providedSQL){
 }
 const api={create,describe,rgbColor,SCHEMA,META,CLASSES};root.StylxExport=api;if(typeof module!=='undefined')module.exports=api;
 })(typeof window!=='undefined'?window:globalThis);
-

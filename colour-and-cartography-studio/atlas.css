@@ -3,3 +3,11 @@
 .feature div{margin-right:auto}.feature small{color:#b4d8be}.feature h2{font-size:20px;color:white;margin:3px 0}.feature button,.tools button{position:relative;border:0;background:white;color:#264653;font-weight:700;padding:10px 16px;border-radius:8px}.feature button:last-child{background:#bde6c2}.tools button{background:#deeee9}.tools button:hover,.feature button:hover{background:#94dcca}
 #atlas{width:min(1150px,96vw);max-width:96vw;max-height:94dvh;padding:22px;overflow:auto}#atlas label{display:block;font-size:13px;font-weight:600}#atlas select,#atlas input:not([type=checkbox]){display:block;max-width:100%;margin:5px 0 10px}#atlas select{width:100%}.tools,#key,#samples{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:15px 0}.mapLayout{display:grid;grid-template-columns:190px minmax(0,1fr);gap:22px}#drawing svg{display:block;width:100%;touch-action:none;cursor:grab;border-radius:10px}#key span,#samples span{font:12px monospace;border-top:14px solid;padding:5px}#picture{max-width:100%;max-height:48vh;cursor:crosshair}#issue{color:var(--accent)}#atlas [hidden]{display:none!important}#details{font-size:13px;overflow-wrap:anywhere}
 @media(max-width:800px){.topbar{grid-template-columns:36px 1fr!important}.topbar img{width:32px}.header-actions{grid-column:1/-1;justify-content:flex-start!important}.mapLayout{display:flex;flex-direction:column}#settings{display:grid;grid-template-columns:1fr 1fr;gap:6px}#settings label{min-width:0}.feature{padding:12px}.feature button{font-size:13px;padding:9px}.feature div{width:100%}}
+
+#sourceColours .source-row{flex-wrap:wrap}
+#sourceColours .colour-name{flex:1 0 100%;width:100%;min-width:0;border:0;border-bottom:1px solid var(--line);background:transparent;color:var(--ink);font-size:13px;padding:4px 2px}
+.swatch-name{display:block;font:600 12px/1.25 system-ui;overflow-wrap:anywhere;margin:6px 0 3px}
+.swatch-name:empty,.import-chip b:empty{display:none}
+#importPreview:not(.bivariate){grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}
+#importPreview .import-chip{height:auto;min-height:60px;padding:7px 4px;text-align:center;overflow-wrap:anywhere;white-space:normal}
+#importPreview b{font:600 13px/1.25 system-ui}
