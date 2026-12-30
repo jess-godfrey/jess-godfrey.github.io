@@ -1,19 +1,105 @@
-/* Colour and Cartography Studio v3.1 — independent interface and workflows. */
+/* Colour and Cartography Studio v3.2 — independent interface and workflows. */
 (function(){
 'use strict';
 const E=ColourEngine,$=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
 const KEY='jg-cartography-v1',SAVED=KEY+'-saved';
 const presets=PALETTE_DATA.presets,cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
-let importCandidate=null;
+let importCandidate=null,projectDraft=null,editedRows=null;
+const FOLD=KEY+'-fold-styles';
+let folds=[];
+function readFold(p){
+ if(!p||typeof p.name!=='string'||!p.name.trim())throw Error('Each style needs a name.');
+ const name=p.name.trim().slice(0,100);
+ return {name,id:'fold-'+crypto.randomUUID(),palette:E.validState({...p.palette,name})};
+}
+try{folds=JSON.parse(localStorage.getItem(FOLD)||'[]').map(readFold)}catch{folds=[]}
+function setFolds(next){
+ try{localStorage.setItem(FOLD,JSON.stringify(next));folds=next;renderLibrary();return true}
+ catch{$('foldMessage').textContent='Browser storage is unavailable or full.';return false}
+}
+function addFolds(items){
+ const next=folds.slice();
+ for(const p of items){
+  const style=readFold(p),base=style.name;
+  let n=2;
+  while(next.some(f=>f.name===style.name)){
+   const existing=next.find(f=>f.name===style.name);
+   if(JSON.stringify({...existing.palette,name:''})===JSON.stringify({...style.palette,name:''})){style.name='';break}
+   style.name=base.slice(0,92)+' ('+(n++)+')';
+  }
+  if(style.name){style.palette.name=style.name;next.push(style)}
+ }
+ const count=next.length-folds.length;
+ if(!setFolds(next))return false;
+ $('foldMessage').textContent=count?'Added '+count+' to Fold Styles.':'Already in Fold Styles.';
+ return true;
+}
+function showFoldManager(){
+ const row=(p,i,remove)=>`<div class="fold-entry"><div><strong>${esc(p.name)}</strong> <small>${esc(p.palette.mode)}</small><div class="preset-strip">${(p.palette.mode==='bivariate'?E.grid(p.palette).flat():E.ramp(p.palette)).map(c=>'<i style="background:'+c+'"></i>').join('')}</div></div><button class="quiet" ${remove?'data-unfold':'data-fold'}="${i}">${remove?'Remove':'+ Fold Style'}</button></div>`;
+ $('foldInputs').innerHTML=saved.map((p,i)=>row(p,i,false)).join('')||'<p>Use Save palette to add a palette first.</p>';
+ $('foldOutputs').innerHTML=folds.map((p,i)=>row(p,i,true)).join('')||'<p>No Fold Styles yet.</p>';
+ $('foldAll').disabled=!saved.length;$('downloadFolds').disabled=!folds.length;
+}
+$('foldManager').onclick=()=>{$('foldMessage').textContent='';showFoldManager();$('foldDialog').showModal()};
+$('foldDialog').onclick=e=>{
+ const {fold,unfold}=e.target.dataset;
+ if(fold!=null){addFolds([saved[fold]]);showFoldManager()}
+ if(unfold!=null&&confirm('Remove this Fold Style? My palettes will be unchanged.')){
+  if(setFolds(folds.filter((_,i)=>i!==+unfold)))$('foldMessage').textContent='Fold Style removed.';
+  showFoldManager();
+ }
+};
+$('foldAll').onclick=()=>{addFolds(saved);showFoldManager()};
+$('downloadFolds').onclick=()=>download(JSON.stringify({foldStyles:folds},null,2),'Fold-Styles.json','application/json');
+$('uploadFolds').onclick=()=>$('foldFile').click();
+$('foldFile').onchange=async e=>{
+ try{const f=e.target.files[0];if(!f)return;if(f.size>5e6)throw Error('Use a file under 5 MB.');
+ const {foldStyles}=JSON.parse(await f.text());
+ if(!Array.isArray(foldStyles)||!foldStyles.length||foldStyles.length>500)throw Error('Choose a Fold Styles backup with 1–500 palettes.');
+ addFolds(foldStyles);showFoldManager()}
+ catch(err){$('foldMessage').textContent=err.message}
+ finally{e.target.value=''}
+};
+function editRows(root,rows,change,remove=false){
+ root.replaceChildren();root.classList.add('colour-rows');
+ function move(from,to){
+  if(from===to||to<0||to>=rows.length)return;
+  rows.splice(to,0,rows.splice(from,1)[0]);change(true);
+  editRows(root,rows,change,remove);
+  root.children[to]?.querySelector('input')?.focus();
+ }
+ rows.forEach((row,i)=>{
+  const line=document.createElement('div');line.className='colour-entry';
+  const grip=document.createElement('button');grip.type='button';grip.textContent='⠿';grip.title='Drag to reorder';grip.draggable=true;
+  grip.style.background=row.hex;grip.style.color=E.textOn(row.hex);
+  grip.ondragstart=e=>e.dataTransfer.setData('application/x-fold-'+root.id.toLowerCase(),String(i));
+  line.ondragover=e=>e.preventDefault();
+  line.ondrop=e=>{e.preventDefault();const from=e.dataTransfer.getData('application/x-fold-'+root.id.toLowerCase());if(from!=='')move(+from,i)};
+  const code=document.createElement('code');code.textContent=row.hex;
+  const input=document.createElement('input');input.placeholder='Colour name';input.maxLength=80;input.value=row.name;
+  input.setAttribute('aria-label','Name for '+row.hex+' at position '+(i+1));
+  input.oninput=()=>{row.name=input.value;change(false)};
+  line.append(grip,code,input);
+  for(const [label,delta] of [['↑',-1],['↓',1],...(remove?[['×',0]]:[])]){
+   const b=document.createElement('button');b.type='button';b.textContent=label;
+   b.disabled=i+delta<0||i+delta>=rows.length;
+   b.title=(delta<0?'Move earlier':delta?'Move later':'Remove')+' · '+row.hex;
+   b.onclick=()=>{if(delta)move(i,i+delta);else{rows.splice(i,1);change(true);editRows(root,rows,change,remove)}};
+   line.append(b);
+  }
+  root.append(line);
+ });
+}
+
 let state,view='sequential',selected=0,preview='map',vision='normal',bg='light',saved=[],lastByMode={},toastTimer,activeExport=null,dragIndex=null;
-function fromPreset(p){return E.validState({mode:p.mode,name:p.name,colours:p.colours,mid:p.mid,steps:p.mode==='diverging'?9:p.exact?p.colours.length:7,space:'oklab',correct:false,size:3,grid:p.grid,corners:p.corners,curve:'linear'});}
+function fromPreset(p){return E.validState({mode:p.mode,name:p.name,names:p.names,colours:p.colours,mid:p.mid,steps:p.mode==='diverging'?9:p.exact?p.colours.length:7,space:'oklab',correct:false,size:3,grid:p.grid,corners:p.corners,curve:'linear'});}
 function loadPreset(p){if(state)lastByMode[state.mode]=structuredClone(state);state=p.palette?E.validState(p.palette):fromPreset(p);state.preset=p.id;view=state.mode;selected=0;render();renderLibrary();document.querySelector('.sidebar')?.classList.remove('open');}
 function initialise(){
  state=fromPreset(presets[0]);state.preset=presets[0].id;
  try{saved=JSON.parse(localStorage.getItem(SAVED)||'[]').filter(p=>p&&p.palette).slice(0,100).map(p=>({id:p.id,name:String(p.name).slice(0,100),palette:E.validState(p.palette)}));}catch{saved=[];}
  try{const raw=location.hash.startsWith('#palette=')?JSON.parse(decodeURIComponent(location.hash.slice(9))):JSON.parse(localStorage.getItem(KEY)||'null');if(raw)state=E.validState(raw.palette||raw);}catch{toast('The saved palette could not be loaded. A fresh palette is ready.');}
  view=state.mode;try{if(localStorage.getItem(KEY+'-theme')==='dark')document.body.classList.add('dark');}catch{}
- const groups=[...new Set(presets.map(p=>p.group))];$('collection').insertAdjacentHTML('beforeend','<option value="saved">My palettes</option>'+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join(''));
+ const groups=[...new Set(presets.map(p=>p.group))];$('collection').insertAdjacentHTML('beforeend','<option value="saved">My palettes</option><option value="Fold Styles">Fold Styles</option>'+groups.map(g=>`<option value="${esc(g)}">${esc(g)}</option>`).join(''));
  $('presetCount').textContent=presets.length;
  $('brandSwatches').innerHTML=[['Brand colours',PALETTE_DATA.brand],['Jess’s greys',PALETTE_DATA.greys]].map(([title,arr])=>`<h3 class="swatch-group-title">${title}</h3>`+arr.map(c=>`<div class="brand-swatch-row"><button class="brand-swatch-use" data-use="${c.hex}" title="Use ${esc(c.name)} in the selected source colour"><i style="background:${c.hex}"></i><span>${esc(c.name)}<code>${c.hex}</code></span></button><button class="copy-swatch" data-copy="${c.hex}" aria-label="Copy ${esc(c.name)} HEX">Copy</button></div>`).join('')).join('');
  bind();render();renderLibrary();
@@ -37,7 +123,7 @@ function render(){
 function renderLibrary(){
  let query=$('search').value.trim().toLowerCase(),collection=$('collection').value,mode=view==='legend'?state.mode:view;
  $('libraryScope').textContent=`${cap(mode)} palettes`;
- let all=[...saved.map(p=>({...p,mode:p.palette.mode,group:'My palettes',colours:p.palette.mode==='bivariate'?E.grid(p.palette).flat():p.palette.colours})),...presets];
+ let all=[...folds.map(p=>({...p,mode:p.palette.mode,group:'Fold Styles',colours:p.palette.mode==='bivariate'?E.grid(p.palette).flat():E.ramp(p.palette)})),...saved.map(p=>({...p,mode:p.palette.mode,group:'My palettes',colours:p.palette.mode==='bivariate'?E.grid(p.palette).flat():p.palette.colours})),...presets];
  all=all.filter(p=>p.mode===mode&&(collection==='all'||(collection==='saved'?p.group==='My palettes':p.group===collection))&&`${p.name} ${p.group}`.toLowerCase().includes(query));
  if(!all.length){$('presetList').innerHTML='<p class="empty-library">No palettes match. Try another collection or palette type.</p>';return;}
  $('presetList').innerHTML=[...new Set(all.map(p=>p.group))].map(g=>`<details class="preset-group" open><summary>${esc(g)} <span class="meta">${all.filter(p=>p.group===g).length}</span></summary>${all.filter(p=>p.group===g).map(p=>`<div class="saved-row"><button class="preset-card ${state.preset===p.id?'active':''}" data-preset="${esc(p.id)}" aria-pressed="${state.preset===p.id}" title="Load ${esc(p.name)}"><span class="preset-strip">${p.colours.map(c=>`<i style="background:${c}"></i>`).join('')}</span><span class="preset-name-row"><span>${esc(p.name)}</span><span class="selected-mark">${state.preset===p.id?'✓':''}</span></span></button>${p.group==='My palettes'?`<button class="delete-saved" data-delete="${esc(p.id)}" aria-label="Remove saved ${esc(p.name)}" title="Remove saved palette">×</button>`:''}</div>`).join('')}</details>`).join('');
@@ -104,9 +190,9 @@ function exportData(format){
  return {text,hint,extension:'stylx',binary:true,payload};
  }
  case 'hex':text=biv?rows.map(r=>r.join(', ')).join('\n'):c.join(', ');hint=biv?'Rows run from high Y to low Y; columns from low X to high X.':'Output colours, in the order shown.';break;
- case 'json':text=JSON.stringify({app:'Colour and Cartography Studio',version:'3.1',palette:state,colours:c,...(biv?{grid:rows}:{}),source_colours:state.colours,exported_at:new Date().toISOString()},null,2);hint='Portable, editable palette project. Import this file to restore settings and colours.';break;
+ case 'json':text=JSON.stringify({app:'Colour and Cartography Studio',version:'3.2',palette:state,colours:c,...(biv?{grid:rows}:{}),source_colours:state.colours,exported_at:new Date().toISOString()},null,2);hint='Portable, editable palette project. Import this file to restore settings and colours.';break;
  case 'csv':text='class,x_class,y_class,hex,red,green,blue,oklab_L,name\n'+c.map((h,i)=>[i+1,biv?i%state.size+1:'',biv?state.size-Math.floor(i/state.size):'',h,...rgb(h),E.light(h).toFixed(4),'"'+colourName(h,i).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"'].join(',')).join('\n');hint='Class indices start at 1. Bivariate rows begin at high Y; explicit X/Y fields remove ambiguity.';break;
- case 'python':text=biv?`# Colour and Cartography Studio v3.1 — bivariate grid\n# Rows: high Y to low Y. Columns: low X to high X.\n${id} = ${JSON.stringify(rows,null,4)}\n\ndef palette_colour(x_class, y_class):\n    """Return HEX for 1-based X and Y classes (low to high)."""\n    if not (1 <= x_class <= ${state.size} and 1 <= y_class <= ${state.size}):\n        raise ValueError("Class indices are outside the grid.")\n    return ${id}[${state.size} - y_class][x_class - 1]\n`:`# Colour and Cartography Studio v3.1\nfrom matplotlib.colors import ListedColormap${qual?'':', LinearSegmentedColormap'}\n\ncolours = [${quoted}]\ncmap_steps = ListedColormap(colours, name=${json(id+'_steps')})\n${qual?'':`# 129 evaluated samples; Matplotlib interpolates between these in RGB.\ncmap = LinearSegmentedColormap.from_list(\n    ${json(id)},\n    ${json(samples)},\n    N=256,\n)\n`}\n# Use cmap_steps for classed data; the first colour represents the lowest class.\n`;hint=biv?'Plain Python lookup; no additional dependency required.':'Requires Matplotlib in the Python environment where you run the code.';break;
+ case 'python':text=biv?`# Colour and Cartography Studio v3.2 — bivariate grid\n# Rows: high Y to low Y. Columns: low X to high X.\n${id} = ${JSON.stringify(rows,null,4)}\n\ndef palette_colour(x_class, y_class):\n    """Return HEX for 1-based X and Y classes (low to high)."""\n    if not (1 <= x_class <= ${state.size} and 1 <= y_class <= ${state.size}):\n        raise ValueError("Class indices are outside the grid.")\n    return ${id}[${state.size} - y_class][x_class - 1]\n`:`# Colour and Cartography Studio v3.2\nfrom matplotlib.colors import ListedColormap${qual?'':', LinearSegmentedColormap'}\n\ncolours = [${quoted}]\ncmap_steps = ListedColormap(colours, name=${json(id+'_steps')})\n${qual?'':`# 129 evaluated samples; Matplotlib interpolates between these in RGB.\ncmap = LinearSegmentedColormap.from_list(\n    ${json(id)},\n    ${json(samples)},\n    N=256,\n)\n`}\n# Use cmap_steps for classed data; the first colour represents the lowest class.\n`;hint=biv?'Plain Python lookup; no additional dependency required.':'Requires Matplotlib in the Python environment where you run the code.';break;
  case 'r':text=biv?`# Colour and Cartography Studio — biscale naming, 1-based X-Y classes\n${id} <- c(\n${rows.flatMap((r,y)=>r.map((h,x)=>`  "${x+1}-${state.size-y}" = "${h}"`)).join(',\n')}\n)\n# biscale::bi_scale_fill(pal = ${id}, dim = ${state.size})\n`:`library(ggplot2)\n${id} <- c(${(qual?c:samples).map(h=>json(h)).join(', ')})\n# ${qual?`scale_fill_manual(values = ${id})`:`scale_fill_gradientn(colours = ${id}, space = "Lab")`}\n# Gradient rendering varies with the receiving tool's interpolation.\n`;hint='Requires ggplot2 (or biscale for a bivariate map).';break;
  case 'css':text=biv||qual?`:root {\n${c.map((h,i)=>`  --${id.replaceAll('_','-')}-${i+1}: ${h};`).join('\n')}\n}`:`:root {\n${c.map((h,i)=>`  --${id.replaceAll('_','-')}-${i+1}: ${h};`).join('\n')}\n}\n\n.palette {\n  background: linear-gradient(90deg, ${samples.join(', ')});\n}\n`;hint=biv?'Variables follow grid row order: high Y first.':'Colours are expressed as sRGB HEX values.';break;
  case 'qgis':
@@ -140,7 +226,7 @@ function download(data,name,type='text/plain'){let u=URL.createObjectURL(data in
 async function copy(text){try{await navigator.clipboard.writeText(text);toast('Copied to clipboard');}catch{const a=document.createElement('textarea');a.value=text;document.body.append(a);a.select();try{if(!document.execCommand('copy'))throw Error();toast('Copied to clipboard');}catch{toast('Clipboard unavailable. Use Download file.');}a.remove();}}
 function toast(msg){clearTimeout(toastTimer);$('toast').textContent=msg;$('toast').classList.add('visible');toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),4000);}
 function showAbout(){
- $('aboutContent').innerHTML=`<p><strong>Colour and Cartography Studio v3.1</strong> is a browser-based workbench for building colour palettes and legends. Pick a terrain palette, extract colours from a photograph or upload local map data.</p><h3>How to use it</h3><p>Choose a palette type and preset, or use Import palette / Paste HEX to start from a colour list. Edit the source colours, choose the number of classes, and review the lightness profile and map preview. Click a source row and then a brand swatch to use it. Save favourites under My palettes; export JSON to back them up.</p><h3>Colour and accessibility checks</h3><p>Oklab calculations follow <a href="https://bottosson.github.io/posts/oklab/" target="_blank" rel="noopener noreferrer">Björn Ottosson’s published matrices</a>. Even lightness sets a target lightness along the ramp; colours outside sRGB lose chroma to retain that lightness and hue. Manual lightness edits create derived colours. HEX quantisation can introduce deviations, particularly very close to black where 8-bit steps are coarse.</p><p>Colour vision previews use the severity-1 matrices of <a href="https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html" target="_blank" rel="noopener noreferrer">Machado, Oliveira &amp; Fernandes (2009)</a>, applied to linear sRGB. Greyscale uses relative luminance. These are approximations. The reported ΔEOK is the minimum OKLab distance (×100) under standard vision and the three simulations. It is a diagnostic, not an accessibility certification or a text contrast score. For bivariate grids, neighbour checks include both axes. Exports always use the unsimulated output colours.</p><h3>Palette sources</h3><p>See CREDITS.md for palette families and methods.</p><h3>GIS exports</h3><p>For ArcGIS Pro: download STYLX and add it under Catalog / Styles / Add / Add Style. The style includes the current scheme and individual output colours. Ramps include continuous and exact fixed class schemes. For bivariate work, use a 2 × 2, 3 × 3 or 4 × 4 grid. You can also use CLR for classed integer rasters, or the exported ArcPy cell for feature layers with an existing matching renderer. These are different workflows. CLR does not create a style item. For QGIS, import the XML in Style Manager. Generated snippets and style files have been checked for syntax and structure; final display in ArcGIS Pro, QGIS, R, GDAL and RustGIS needs local review.</p><h3>Files and privacy</h3><p>Examples and editing work offline. Loading a new street or mountain location sends tile coordinates to OpenFreeMap or AWS Terrain Tiles. Optional density and watershed requests send a country extent to WorldPop or a region request to HydroSHEDS. ArcGIS links open external sites. It sends no palette contents to external APIs. Work and favourites are stored only in this browser; clearing browser data removes them. A copied palette link embeds its palette settings, so share it only with the intended recipients. Native ArcGIS Pro .stylx, CLR and ArcPy exports are supplied. The style writer runs entirely in your browser using the embedded sql.js SQLite engine (MIT licence, included in the package). ArcGIS Pro and QGIS imports require local review in those applications.</p>`;
+ $('aboutContent').innerHTML=`<p><strong>Colour and Cartography Studio v3.2</strong> is a browser-based workbench for building colour palettes and legends. Pick a terrain palette, extract colours from a photograph or upload local map data.</p><h3>How to use it</h3><p>Choose a palette type and preset, or use Import palette / Paste HEX to start from a colour list. Edit the source colours, choose the number of classes, and review the lightness profile and map preview. Click a source row and then a brand swatch to use it. Save favourites under My palettes; export JSON to back them up.</p><h3>Colour and accessibility checks</h3><p>Oklab calculations follow <a href="https://bottosson.github.io/posts/oklab/" target="_blank" rel="noopener noreferrer">Björn Ottosson’s published matrices</a>. Even lightness sets a target lightness along the ramp; colours outside sRGB lose chroma to retain that lightness and hue. Manual lightness edits create derived colours. HEX quantisation can introduce deviations, particularly very close to black where 8-bit steps are coarse.</p><p>Colour vision previews use the severity-1 matrices of <a href="https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html" target="_blank" rel="noopener noreferrer">Machado, Oliveira &amp; Fernandes (2009)</a>, applied to linear sRGB. Greyscale uses relative luminance. These are approximations. The reported ΔEOK is the minimum OKLab distance (×100) under standard vision and the three simulations. It is a diagnostic, not an accessibility certification or a text contrast score. For bivariate grids, neighbour checks include both axes. Exports always use the unsimulated output colours.</p><h3>Palette sources</h3><p>See CREDITS.md for palette families and methods.</p><h3>GIS exports</h3><p>For ArcGIS Pro: download STYLX and add it under Catalog / Styles / Add / Add Style. The style includes the current scheme and individual output colours. Ramps include continuous and exact fixed class schemes. For bivariate work, use a 2 × 2, 3 × 3 or 4 × 4 grid. You can also use CLR for classed integer rasters, or the exported ArcPy cell for feature layers with an existing matching renderer. These are different workflows. CLR does not create a style item. For QGIS, import the XML in Style Manager. Generated snippets and style files have been checked for syntax and structure; final display in ArcGIS Pro, QGIS, R, GDAL and RustGIS needs local review.</p><h3>Files and privacy</h3><p>Examples and editing work offline. Loading a new street or mountain location sends tile coordinates to OpenFreeMap or AWS Terrain Tiles. Optional density and watershed requests send a country extent to WorldPop or a region request to HydroSHEDS. ArcGIS links open external sites. It sends no palette contents to external APIs. Work and favourites are stored only in this browser; clearing browser data removes them. A copied palette link embeds its palette settings, so share it only with the intended recipients. Native ArcGIS Pro .stylx, CLR and ArcPy exports are supplied. The style writer runs entirely in your browser using the embedded sql.js SQLite engine (MIT licence, included in the package). ArcGIS Pro and QGIS imports require local review in those applications.</p>`;
  $('aboutDialog').showModal();
 }
 function switchImportTab(tab){
@@ -151,18 +237,31 @@ function updateImportPreview(){
  importCandidate=null;$('importHex').removeAttribute('aria-invalid');$('importPreview').innerHTML='';$('applyHexImport').disabled=true;$('importFeedback').classList.remove('invalid');
  if(!$('importHex').value.trim()){$('importFeedback').textContent='Paste your colours to see a preview.';return;}
  try{
-  importCandidate=PaletteImport.makePalette($('importHex').value,$('importName').value,$('importMode').value,E);
+  importCandidate=PaletteImport.makePalette(editedRows?JSON.stringify(editedRows):$('importHex').value,$('importName').value,$('importMode').value,E);
+  if(projectDraft&&projectDraft.mode===importCandidate.mode){
+   importCandidate=E.validState({...projectDraft,name:importCandidate.name,colours:importCandidate.colours,names:importCandidate.names});
+  }
   const c=importCandidate.colours,biv=importCandidate.mode==='bivariate';
-  $('importFeedback').textContent=`${c.length} colours · order preserved${biv?' · '+importCandidate.size+' × '+importCandidate.size+' grid, top row first':importCandidate.mode==='qualitative'?' · exact category colours':' · source colours for a derived ramp'}`;
-  $('importPreview').innerHTML=c.map((h,i)=>`<span class="import-chip" style="background:${h};color:${E.textOn(h)}" title="${i+1}: ${h}"><b>${esc(importCandidate.names[i])}</b>${h}</span>`).join('');
-  if(biv)$('importPreview').style.gridTemplateColumns=`repeat(${importCandidate.size},minmax(0,1fr))`;else $('importPreview').style.removeProperty('grid-template-columns');
+  $('importFeedback').textContent=`${c.length} colours · editable order${biv?' · '+importCandidate.size+' × '+importCandidate.size+' grid, top row first':importCandidate.mode==='qualitative'?' · exact category colours':' · source colours for a derived ramp'}`;
+  const rows=c.map((hex,i)=>({hex,name:importCandidate.names[i]}));
+  $('importFeedback').textContent+=' · Name colours and drag chips or use the arrows to reorder.';
+  editRows($('importPreview'),rows,moved=>{
+   importCandidate.colours=rows.map(r=>r.hex);
+   importCandidate.names=rows.map(r=>r.name.trim());
+   if(moved){
+    importCandidate.adjustments=null;
+    if(biv){const n=Math.sqrt(rows.length);importCandidate.grid=Array.from({length:n},(_,i)=>importCandidate.colours.slice(i*n,(i+1)*n))}
+   }
+   if(projectDraft)projectDraft=structuredClone(importCandidate);
+   editedRows=rows;
+  });
   $('applyHexImport').disabled=false;
  }catch(e){$('importFeedback').textContent=e.message;$('importFeedback').classList.add('invalid');$('importHex').setAttribute('aria-invalid','true');}
 }
 function bind(){
  document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>changeMode(b.dataset.mode)));
  $('search').addEventListener('input',renderLibrary);$('collection').addEventListener('change',renderLibrary);
- $('presetList').addEventListener('click',e=>{let b=e.target.closest('[data-preset]');if(b){const p=presets.find(p=>p.id===b.dataset.preset)||saved.find(p=>p.id===b.dataset.preset);if(p)loadPreset(p);}let d=e.target.closest('[data-delete]');if(d){saved=saved.filter(p=>p.id!==d.dataset.delete);try{localStorage.setItem(SAVED,JSON.stringify(saved));}catch{toast('Unable to update saved palettes.');}renderLibrary();}});
+ $('presetList').addEventListener('click',e=>{let b=e.target.closest('[data-preset]');if(b){const p=presets.find(p=>p.id===b.dataset.preset)||saved.find(p=>p.id===b.dataset.preset)||folds.find(p=>p.id===b.dataset.preset);if(p)loadPreset(p);}let d=e.target.closest('[data-delete]');if(d){saved=saved.filter(p=>p.id!==d.dataset.delete);try{localStorage.setItem(SAVED,JSON.stringify(saved));}catch{toast('Unable to update saved palettes.');}renderLibrary();}});
  $('presetsTab').onclick=()=>libraryView(false);$('swatchesTab').onclick=()=>libraryView(true);
  $('brandSwatches').onclick=e=>{let u=e.target.closest('[data-use]');if(u)setSource(selected,u.dataset.use);};
  document.body.addEventListener('click',e=>{let b=e.target.closest('[data-copy]');if(b)copy(b.dataset.copy);let close=e.target.closest('[data-close]');if(close)$(close.dataset.close).close();});
@@ -185,13 +284,16 @@ function bind(){
  $('exportFormat').onchange=updateExport;for(let id of ['dataMin','dataMax'])$(id).addEventListener('input',updateExport);
  $('copyExport').onclick=()=>{if(activeExport&&!activeExport.binary)copy(activeExport.text);};$('downloadExport').onclick=downloadCurrentExport;
  $('shareBtn').onclick=()=>{if(location.protocol==='file:')return toast('Use the hosted app to copy a share link, or export a JSON project.');copy(location.origin+location.pathname+'#palette='+encodeURIComponent(JSON.stringify(state)));};
- $('saveBtn').onclick=()=>{$('saveName').value=state.name;$('saveDialog').showModal();};$('confirmSave').onclick=()=>{let name=$('saveName').value.trim();if(!name)return toast('Enter a name for the palette.');if(saved.length>=100)return toast('My palettes is full. Export JSON backups and remove an old favourite.');let p={id:'saved-'+Date.now()+'-'+Math.random().toString(16).slice(2,8),name,palette:{...structuredClone(state),name}};try{localStorage.setItem(SAVED,JSON.stringify([...saved,p]));saved.push(p);state.name=name;state.preset=p.id;$('saveDialog').close();render();renderLibrary();toast('Saved to My palettes');}catch{toast('Browser storage is unavailable or full. Export a JSON project instead.');}};
+ $('saveBtn').onclick=()=>{$('alsoFold').checked=false;$('saveName').value=state.name;$('saveDialog').showModal();};$('confirmSave').onclick=()=>{let name=$('saveName').value.trim();if(!name)return toast('Enter a name for the palette.');if(saved.length>=100)return toast('My palettes is full. Export JSON backups and remove an old favourite.');let p={id:'saved-'+Date.now()+'-'+Math.random().toString(16).slice(2,8),name,palette:{...structuredClone(state),name}};try{localStorage.setItem(SAVED,JSON.stringify([...saved,p]));saved.push(p);if($('alsoFold').checked)addFolds([p]);state.name=name;state.preset=p.id;$('saveDialog').close();render();renderLibrary();toast($('alsoFold').checked?'Saved to My palettes · '+$('foldMessage').textContent:'Saved to My palettes');}catch{toast('Browser storage is unavailable or full. Export a JSON project instead.');}};
  $('importBtn').onclick=()=>{switchImportTab('paste');updateImportPreview();$('importDialog').showModal();};
  document.querySelectorAll('[data-import-tab]').forEach(b=>{b.onclick=()=>switchImportTab(b.dataset.importTab);b.onkeydown=e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();const next=e.key==='Home'?'paste':e.key==='End'?'file':b.dataset.importTab==='paste'?'file':'paste';switchImportTab(next);$(next==='paste'?'importPasteTab':'importJsonTab').focus();}};});
+ $('importHex').addEventListener('input',()=>{projectDraft=null;editedRows=null});
  for(const id of ['importHex','importName','importMode'])$(id).addEventListener('input',updateImportPreview);
  $('applyHexImport').onclick=()=>{updateImportPreview();if(!importCandidate)return;const count=importCandidate.colours.length;state=importCandidate;view=state.mode;selected=0;$('importDialog').close();render();renderLibrary();toast(`Imported ${count} HEX colours`);};
  $('chooseImportFile').onclick=()=>$('importFile').click();
- $('importFile').onchange=async()=>{let f=$('importFile').files[0];if(!f)return;try{if(f.size>1e6)throw Error('Choose a palette JSON file smaller than 1 MB.');let text=await f.text(),raw=JSON.parse(text),s=raw&&typeof raw.palette==='object'&&raw.palette?E.validState(raw.palette):Array.isArray(raw?.colours)?E.validState(raw):PaletteImport.makePalette(text,f.name.replace(/\.json$/i,''),'qualitative',E);state=s;view=s.mode;selected=0;$('importDialog').close();render();renderLibrary();toast('Palette imported');}catch(e){toast(e.message||'Unable to read this palette file.');}$('importFile').value='';};
+ $('importFile').onchange=async()=>{let f=$('importFile').files[0];if(!f)return;try{if(f.size>1e6)throw Error('Choose a palette JSON file smaller than 1 MB.');let text=await f.text(),raw=JSON.parse(text),s=raw&&typeof raw.palette==='object'&&raw.palette?E.validState(raw.palette):Array.isArray(raw?.colours)?E.validState(raw):PaletteImport.makePalette(text,f.name.replace(/\.json$/i,''),'qualitative',E);editedRows=null;projectDraft=s;$('importName').value=s.name;$('importMode').value=s.mode;
+ $('importHex').value=JSON.stringify(s.colours.map((hex,i)=>({hex,name:s.names[i]})));
+ switchImportTab('paste');updateImportPreview();}catch(e){toast(e.message||'Unable to read this palette file.');}$('importFile').value='';};
  $('themeBtn').onclick=()=>{document.body.classList.toggle('dark');$('themeBtn').setAttribute('aria-label',document.body.classList.contains('dark')?'Switch to light theme':'Switch to dark theme');try{localStorage.setItem(KEY+'-theme',document.body.classList.contains('dark')?'dark':'light');}catch{}};
  for(let id of ['aboutBtn','creditsBtn','auditHelp'])$(id).onclick=showAbout;
  $('openLibrary').onclick=()=>document.querySelector('.sidebar').classList.add('open');$('closeLibrary').onclick=()=>document.querySelector('.sidebar').classList.remove('open');document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelector('.sidebar').classList.remove('open');});
@@ -207,15 +309,19 @@ function artPalettes(){
   const values=palette.mode==='bivariate'?E.grid(palette).flat():E.ramp(palette);
   return {id,name,values,names:values.map((h,i)=>palette.names?.[palette.colours[i]===h?i:palette.colours.indexOf(h)]||'')};
  };
- return [item('current',state.name,state),...saved.map(p=>item('saved-'+p.id,p.name,p.palette))];
+ return [item('current',state.name,state),
+ ...folds.map(p=>({...item(p.id,p.name,p.palette),group:'Fold Styles'})),
+ ...saved.map(p=>({...item('saved-'+p.id,p.name,p.palette),group:'My palettes'})),
+ ...presets.map(p=>({...item('preset-'+p.id,p.name,fromPreset(p)),group:p.group})),
+ ...[PALETTE_DATA.brand,PALETTE_DATA.greys].map((cs,i)=>({id:'swatches-'+i,group:'Brand swatches',name:i?'Jess’s greys':'Fold brand colours',values:cs.map(c=>c.hex),names:cs.map(c=>c.name)}))];
 }
 function applyArtPalette(id,name,values){
  if(id==='current')return;
- const record=saved.find(p=>'saved-'+p.id===id);
+ const record=saved.find(p=>'saved-'+p.id===id)||folds.find(p=>p.id===id)||presets.find(p=>'preset-'+p.id===id);
  if(record)loadPreset(record);
- else loadPreset({name,mode:'qualitative',exact:true,colours:values.slice()});
+ else loadPreset({name,mode:'qualitative',exact:true,colours:values.slice(),names:artPalettes().find(p=>p.id===id)?.names});
 }
-window.studio={colours,loadPreset,artPalettes,applyArtPalette};initialise();
+window.studio={editRows,colours,loadPreset,artPalettes,applyArtPalette};initialise();
 })();
 
 

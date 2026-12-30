@@ -13,9 +13,14 @@ const hex=rgb=>'#'+Array.from(rgb.slice(0,3),v=>Math.round(v).toString(16).padSt
 function chip(id,colour,text){
  const s=document.createElement('span');s.style.borderColor=colour;s.textContent=text;$(id).append(s);
 }
-function show(){ $('samples').replaceChildren();picks.forEach(h=>chip('samples',h,h));$('applyPhoto').disabled=picks.length<2; }
-$('imageFile').onchange=async e=>{
- const f=e.target.files[0];if(!f)return;
+function show(){const update=()=>$('applyPhoto').disabled=picks.length<2;studio.editRows($('samples'),picks,update,true);update()}
+document.addEventListener('paste',e=>{
+ if(!$('atlas').open||$('photoPanel').hidden)return;
+ const img=Array.from(e.clipboardData?.files||[]).find(f=>f.type.startsWith('image/'));
+ if(img){e.preventDefault();readPhoto(img)}
+});
+$('imageFile').onchange=e=>{const f=e.target.files[0];if(f)readPhoto(f);e.target.value=''};
+async function readPhoto(f){
  try{
  const img=await createImageBitmap(f),k=Math.min(1,1400/Math.max(img.width,img.height));
  canvas.width=Math.max(1,img.width*k);canvas.height=Math.max(1,img.height*k);
@@ -37,15 +42,15 @@ function extract(){
  if(chosen.length>=n)break;
  if(chosen.every(a=>Math.hypot(...a.map((x,i)=>x-b[i]))>=threshold))chosen.push(b);
  }
- picks=chosen.map(hex);show();report('Click to add samples. Clear to start picking by hand.');
+ picks=chosen.map(rgb=>({hex:hex(rgb),name:''}));show();report('Click to add samples. Clear to start picking by hand.');
 }
 $('auto').onclick=extract;
 canvas.onclick=e=>{
  const r=canvas.getBoundingClientRect(),p=ctx.getImageData((e.clientX-r.left)*canvas.width/r.width,(e.clientY-r.top)*canvas.height/r.height,1,1).data;
- if(p[3]&&picks.length<40)picks.push(hex(p));show();
+ if(p[3]&&picks.length<40)picks.push({hex:hex(p),name:''});show();
 };
 $('undo').onclick=()=>{picks.pop();show()};$('clear').onclick=()=>{picks=[];show()};
-$('applyPhoto').onclick=()=>{studio.loadPreset({name:'Photo colours',mode:'qualitative',colours:picks.slice(),exact:true});$('atlas').close()};
+$('applyPhoto').onclick=()=>{studio.loadPreset({name:val('photoName').trim()||'Photo colours',mode:'qualitative',colours:picks.map(r=>r.hex),names:picks.map(r=>r.name),exact:true});$('atlas').close()};
 const feature=(type,coordinates,properties)=>({type:'Feature',geometry:{type,coordinates},properties});
 function sample(){
  const a=[];

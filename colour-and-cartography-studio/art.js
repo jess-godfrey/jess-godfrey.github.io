@@ -77,7 +77,7 @@ const contrast=h=>ColourEngine.textOn(h).toUpperCase()==='#FFFFFF'?'#F8F5EB':'#1
 function defaults(){
  const p=picked(),v=p.values;
  const ordered=v.slice().sort((a,b)=>ColourEngine.light(a)-ColourEngine.light(b));
- const saved=p.id.startsWith('saved-');
+ const saved=p.id.startsWith('saved-')||p.id.startsWith('fold-');
  const bg=saved?ordered.at(-1):neutral();
  const dark=ColourEngine.light(bg)<55;
  const road=dark?ordered.at(-1):ordered[0];
@@ -125,19 +125,26 @@ function updatePalette(){
  if(lastKey!==key){lastKey=key;overrides={}}
  showRoles();redraw();
 }
-function populatePalettes(){
- const old=val('coloursArt'),list=$('coloursArt'),[current,...saved]=studio.artPalettes();
- const built=presets.slice(1).map((values,i)=>({values,id:'theme-'+i,name:['Estuary','Canyon','Alpine','Graphite'][i]}));
- choices=[current,...saved,...built];list.replaceChildren(new Option('Current · '+current.name,'current'));
- for(const [title,items] of [['My palettes',saved],['Map presets',built]]){
-  if(!items.length)continue;
+function filterArtPalettes(){
+ const list=$('coloursArt'),old=list.value,query=val('artFind').trim().toLowerCase();
+ const filtered=choices.filter(p=>p.id!=='current'&&(p.name+' '+p.group).toLowerCase().includes(query));
+ list.replaceChildren();
+ const active=choices.find(p=>p.id===old)||choices[0];
+ if(!filtered.includes(active)||query)list.add(new Option(query?'Selected · '+active.name:'Current · '+choices[0].name,query?active.id:'current'));
+ else list.add(new Option('Current · '+choices[0].name,'current'));
+ for(const title of new Set(filtered.map(p=>p.group))){
   const group=document.createElement('optgroup');group.label=title;
-  items.forEach(p=>group.append(new Option(p.name,p.id)));list.append(group);
+  for(const p of filtered.filter(p=>p.group===title))group.append(new Option(p.name,p.id));
+  list.append(group);
  }
- if(choices.some(p=>p.id===old))list.value=old;
- setText('savedNotice',saved.length?'':'Save a palette in Colour Studio to see it here in this browser.');
- updatePalette();
+ list.value=active.id;
+ setText('savedNotice',query?filtered.length+' matching palettes':choices.some(p=>p.group==='Fold Styles')?'':'Use Manage Fold Styles in Colour Studio to add favourites.');
 }
+function populatePalettes(){
+ const built=presets.slice(1).map((values,i)=>({values,id:'theme-'+i,group:'Map presets',name:['Estuary','Canyon','Alpine','Graphite'][i]}));
+ choices=[...studio.artPalettes(),...built];$('artFind').value='';filterArtPalettes();updatePalette();
+}
+$('artFind').oninput=filterArtPalettes;
 $('coloursArt').onchange=updatePalette;
 $('resetRoles').onclick=()=>{overrides={};showRoles();redraw()};
 $('aPaper').onchange=()=>{overrides[4]=neutral();showRoles();redraw()};
