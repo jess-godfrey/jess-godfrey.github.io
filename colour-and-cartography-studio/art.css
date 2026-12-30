@@ -165,3 +165,12 @@
  .palette-actions .button{font-size:clamp(10px,2.85vw,12px);gap:2px}
  .palette-actions svg,.palette-actions #importBtn span{display:none}
 }
+
+#art #designPanel .styleLine{display:flex;gap:7px;align-items:center;margin-bottom:12px}
+#art #designPanel .styleLine :is(input,select){margin:0;min-width:0;flex:1;height:36px}
+#art #designPanel .button{font-size:12px;padding:8px 12px;min-height:36px}
+#art #designPanel label{margin-bottom:5px}
+#designPanel .fileActions{display:flex;gap:16px}
+#designPanel button:disabled{opacity:.45;cursor:default}
+#designPanel #removeDesign{margin-left:auto}
+#designPanel input[hidden]{display:none!important}

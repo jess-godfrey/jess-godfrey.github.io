@@ -41,3 +41,11 @@ Under Manage Fold Styles, tick Publish beside each private style you want to sha
 GitHub Pages builds published-styles.json from these batches. Refresh the public collection after deployment. The standalone app can use Refresh from GitHub Pages when online. A private deletion never removes a published copy. Change or delete the corresponding batch in the repository to update the collection. Previous versions remain in Git history.
 
 Map Studio and Map Art share published styles, private styles, saved palettes and presets. In Map Art, Page & paper includes a full-page map with an adjustable fade behind the title. 3D population preset buttons request WorldPop density for the selected area. Dubai and Lagos use circular views. Europe uses a regional window. Other shortcuts use country outlines.
+
+## Reuse a map style
+
+In Make map art, expand My map styles. Enter a name and save. Load another location, select the style and choose Apply. A saved style keeps its own palette, assigned layer colours, typeface, title layout, page dimensions, fades and map-specific rendering settings. It leaves the current place, view, text and imported data alone. When applying across map types, only shared design settings transfer. Saving under an existing name asks before replacing it.
+
+Styles are stored in this browser. Export a style as JSON for backup or import it into the offline or hosted app. Map styles are separate from public Fold palettes.
+
+Location search accepts Australian towns and suburbs with state names or abbreviations, including Fremantle WA, and accepts latitude, longitude. The Australian search list works offline. New street and terrain tiles still need a connection.

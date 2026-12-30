@@ -121,7 +121,7 @@ function filterArtPalettes(){
 }
 function populatePalettes(){
  const built=presets.slice(1).map((values,i)=>({values,id:'theme-'+i,group:'Map presets',name:['Estuary','Canyon','Alpine','Graphite'][i]}));
- choices=[...studio.artPalettes(),...built];$('artFind').value='';filterArtPalettes();updatePalette();
+ choices=[...studio.artPalettes(),...(snapshot?[snapshot]:[]),...built];$('artFind').value='';filterArtPalettes();updatePalette();
 }
 document.addEventListener('publishedpalettes',()=>{if($('art').open)populatePalettes()});
 $('artFind').oninput=filterArtPalettes;
@@ -149,18 +149,134 @@ for(const el of $('art').querySelectorAll('input[type=range]')){
  el.oninput=()=>out.value=el.value;
 }
 
-const cityName=c=>c[0]+' · '+c[1]+' ('+c[3]+', '+c[2]+')';
+// Store design choices independently of the location, user layer and underlying data.
+const styleKey='jg-poster-styles-v1',kinds=['City streets','Ridgelines','Rivers','3D population'];
+const common='layout fontArt letterSize caption showCoords showLocal edgeMap fadeOpacity fadeReach ratio widthPx heightPx aPaper margin vignette'.split(' ');
+const specific=['water parks rails paths blocks','ridgeLook bearing pen smooth dry inset','riverView streams wide glow','tilt lift gap gridN sun altitude hexagons shadows ground'].map(s=>['strength','detail',...s.split(' ')]);
+const fieldValue=el=>el.type==='checkbox'?el.checked:el.tagName==='SELECT'?el.selectedIndex:el.value;
+let designs=[],snapshot=null;
+const notice=t=>setText('designNotice',t);
+function checkDesign(raw){
+ if(!raw||raw.version!==1||typeof raw.name!=='string'||!raw.name.trim()||!Number.isInteger(raw.kind)||!kinds[raw.kind])throw Error('Choose a Map Art style file.');
+ const colours=v=>{
+  if(!Array.isArray(v)||v.length<2||v.length>40||v.some(h=>typeof h!=='string'||!/^#[0-9a-f]{6}$/i.test(h)))throw Error('Invalid style colours.');
+  return v.slice();
+ };
+ const values=colours(raw.palette.values),layers=colours(raw.layers);
+ if(layers.length!==roles.length)throw Error('Missing layer colours.');
+ const settings={};
+ for(const id of [...common,...specific[raw.kind]]){
+  const el=$(id),v=raw.settings[id];
+  if(el.type==='checkbox'){if(typeof v!=='boolean')throw Error('Invalid switch.');settings[id]=v}
+  else if(el.tagName==='SELECT'){if(!Number.isInteger(v)||!el.options[v])throw Error('Invalid selection.');settings[id]=v}
+  else{
+   const n=Number(v);if(!Number.isFinite(n)||n<Number(el.min)||n>Number(el.max))throw Error('Check '+id+' in the page or map settings.');
+   settings[id]=String(n);
+  }
+ }
+ const palette={name:String(raw.palette.name).slice(0,100),values,names:values.map((_,i)=>String(raw.palette.names?.[i]||'').slice(0,80))};
+ return {name:raw.name.trim().slice(0,80),kind:raw.kind,version:1,palette,layers,settings};
+}
+function captureDesign(name){
+ const settings=Object.fromEntries([...common,...specific[mode]].map(id=>[id,fieldValue($(id))]));
+ return checkDesign({name,version:1,kind:mode,settings,palette:picked(),layers:assignment()});
+}
+function renderDesigns(index=-1){
+ const list=$('designList');list.replaceChildren(new Option(designs.length?'Choose a saved style':'No saved styles yet',''));
+ designs.forEach((d,i)=>list.add(new Option(d.name+' · '+kinds[d.kind],i)));
+ list.value=index<0?'':String(index);list.onchange();
+}
+function storeDesigns(next,index){
+ try{localStorage.setItem(styleKey,JSON.stringify(next))}
+ catch{notice('Storage is unavailable or full. Export this style as a backup.');return false}
+ designs=next;renderDesigns(index);return true;
+}
+function saveDesign(d){
+ const i=designs.findIndex(x=>x.name.toLowerCase()===d.name.toLowerCase()),next=designs.slice();
+ if(i>=0&&!confirm('Replace the saved style “'+designs[i].name+'”?'))return;
+ const index=i<0?next.length:i;next[index]=d;
+ if(storeDesigns(next,index))notice('Saved “'+d.name+'” in this browser. Load a location and choose Apply.');
+}
+$('designList').onchange=()=>{
+ const none=val('designList')==='';
+ for(const id of ['applyDesign','removeDesign','exportDesign'])$(id).disabled=none;
+ $('designName').value=none?'':designs[+val('designList')].name;
+ notice(none?'Save the design without the location or title text.':'Apply keeps your current location, zoom and title text.');
+};
+$('saveDesign').onclick=()=>{
+ const name=val('designName').trim();if(!name){notice('Give your style a name.');$('designName').focus();return}
+ try{saveDesign(captureDesign(name))}catch(e){notice(e.message)}
+};
+$('applyDesign').onclick=async()=>{
+ const d=designs[+val('designList')];if(!d)return;
+ for(const id of [...common,...(d.kind===mode?specific[mode]:[])]){
+  const el=$(id),v=d.settings[id];
+  if(el.type==='checkbox')el.checked=v;
+  else if(el.tagName==='SELECT')el.selectedIndex=v;
+  else{el.value=v;if(el.type==='range')el.previousElementSibling.value=v}
+ }
+ snapshot={...d.palette,id:'poster-snapshot',group:'Applied map style'};
+ populatePalettes();$('coloursArt').value=snapshot.id;updatePalette();
+ overrides={...d.layers};showRoles();draw();await loadTitleFont();draw();
+ notice(d.kind===mode?'Applied “'+d.name+'”.':'Applied colours, lettering and layout. Kept the current map type’s controls.');
+};
+$('removeDesign').onclick=()=>{
+ const i=+val('designList');
+ if(confirm('Delete “'+designs[i].name+'” from this browser?'))storeDesigns(designs.filter((_,n)=>n!==i),-1);
+};
+$('exportDesign').onclick=()=>{
+ const d=designs[+val('designList')],link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob([JSON.stringify(d,null,2)],{type:'application/json'}));
+ link.download=(d.name.replace(/[^a-z0-9_-]+/gi,'-')||'map')+'.map-style.json';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),20000);
+};
+$('importDesign').onclick=()=>$('designFile').click();
+$('designFile').onchange=async e=>{
+ try{const file=e.target.files[0];if(!file)return;if(file.size>100000)throw Error('Select a Map Art style JSON file.');saveDesign(checkDesign(JSON.parse(await file.text())))}
+ catch{notice('Unable to import. Choose a Map Art style JSON file.')}finally{e.target.value=''}
+};
+try{
+ for(const data of JSON.parse(localStorage.getItem(styleKey)||'[]'))designs.push(checkDesign(data));
+ renderDesigns();
+}catch{notice('Could not read local styles. Check browser storage.')}
+
+const states={WA:'Western Australia',NSW:'New South Wales',VIC:'Victoria',SA:'South Australia',QLD:'Queensland',NT:'Northern Territory',ACT:'Australian Capital Territory',TAS:'Tasmania'};
+const cleanPlace=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+let places=[],byLabel;
+function indexPlaces(){
+ const au=window.auPlaces||[],known=new Set(au.map(c=>cleanPlace(c[0])));
+ places=[...geo.cities.filter(c=>c[1]!=='AUS'||!known.has(cleanPlace(c[0]))),...au].map(c=>{
+  const [name,code,lon,lat]=c,local=states[code],key=cleanPlace(name);
+  const label=name+' · '+(local?code+', Australia':code)+' ('+lat+', '+lon+')';
+  const aliases=[key,key+' '+code.toLowerCase()];
+  if(local)aliases.push(key+' '+local.toLowerCase(),key+' australia',key+' '+code.toLowerCase()+' australia',key+' '+local.toLowerCase()+' australia',key+' au');
+  if(key==='fremantle'&&code==='WA')aliases.push('freo','walyalup','freo wa');
+  return {name,lat,lon,label,key,area:local||code,aliases};
+ });
+ byLabel=new Map(places.map(p=>[p.label,p]));
+}
+function matches(raw){
+ const q=cleanPlace(raw);if(!q)return [];
+ const exact=[],near=[],other=[];
+ for(const p of places){
+  if(p.aliases.includes(q))exact.push(p);
+  else if(near.length<40&&p.aliases.some(s=>s.startsWith(q)))near.push(p);
+  else if(other.length<40&&p.key.includes(q))other.push(p);
+ }
+ return [...exact,...near,...other].slice(0,40);
+}
+function selectPlace(p){
+ $('alat').value=p.lat;$('alon').value=p.lon;
+}
 function init(){
- geo=window.geography;
+ geo=window.geography;indexPlaces();
  for(const [code,name] of [...geo.countries].sort((a,b)=>a[1].localeCompare(b[1])))$('region').add(new Option(name,code));
  $('place').oninput=()=>{
-  const q=val('place').trim().toLowerCase(),list=$('cityList');list.replaceChildren();
-  if(!q)return;
-  for(const c of geo.cities){
-   if(cityName(c).toLowerCase()===q){$('alat').value=c[3];$('alon').value=c[2];return}
-   if(c[0].toLowerCase().includes(q)&&list.children.length<40)list.append(new Option(cityName(c)));
-  }
+  const q=val('place').trim(),list=$('cityList');list.replaceChildren();
+  if(byLabel.has(q)){selectPlace(byLabel.get(q));return}
+  if(q)for(const p of matches(q))list.append(new Option(p.label));
  };
+ $('place').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();$('locate').click()}};
+ for(const id of ['alat','alon'])$(id).oninput=()=>{$('place').value=''};
 }
 $('artBtn').onclick=()=>{
  if(!geo)init();populatePalettes();
@@ -201,10 +317,12 @@ $('locate').onclick=async()=>{
  const pasted=val('place').match(/^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/);
  if(pasted){$('alat').value=pasted[1];$('alon').value=pasted[2];$('place').value=''}
  const lat=+val('alat'),lon=+val('alon'),km=num('km'),q=val('place').trim();
- if(q&&!geo.cities.some(c=>cityName(c)===q)){
-  const match=geo.cities.find(c=>c[0].toLowerCase()===q.toLowerCase());
-  if(!match)return status('Select a search result or clear the search and enter coordinates.');
-  $('place').value=cityName(match);$('alat').value=match[3];$('alon').value=match[2];return $('locate').onclick();
+ const hit=byLabel.get(q);
+ if(q&&!hit){
+  const results=matches(q),exact=results.filter(p=>p.aliases.includes(cleanPlace(q)));
+  const match=exact.length===1?exact[0]:results.length===1?results[0]:null;
+  if(!match)return status(results.length?'Choose a place from the list or add its state or country code.':'No matching place. Try a town name or latitude, longitude.');
+  $('place').value=match.label;selectPlace(match);return $('locate').onclick();
  }
  if(!Number.isFinite(lat)||!Number.isFinite(lon)||!val('alat')||!val('alon')||Math.abs(lat)>85||Math.abs(lon)>180)return status('Enter latitude from −85 to 85 and longitude from −180 to 180.');
  if(km<1||km>3000)return status('Choose a width between 1 and 3000 km.');
@@ -235,8 +353,8 @@ $('locate').onclick=async()=>{
    const pixels=target.getImageData(0,0,256,256).data;
    terrain=Array.from({length:65536},(_,i)=>pixels[4*i]*256+pixels[4*i+1]-32768);
   }
-  fitView();loaded=lat+','+lon;$('localTitle').value='';$('subtitle').value=q.includes(' · ')?q.split(' · ')[1].split(' ')[0]:'';
-  $('artName').value=q.split(' · ')[0]||(mode?'Ridgelines':'City streets');frame=lat.toFixed(3)+'°  /  '+lon.toFixed(3)+'°';draw();
+  fitView();loaded=lat+','+lon;$('localTitle').value='';$('subtitle').value=hit?.area||'';
+  $('artName').value=hit?.name||(mode?'Ridgelines':'City streets');frame=lat.toFixed(3)+'°  /  '+lon.toFixed(3)+'°';draw();
  }catch{if(token===serial)status('Could not load online tiles. The previous poster is unchanged. Try Example for offline data.')}
  finally{if(token===serial)$('locate').disabled=false}
 };

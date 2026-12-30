@@ -36,3 +36,7 @@
 ## Poster typefaces
 
 Amatic SC Bold and Bonheur Royale Regular are bundled unmodified from Google Fonts under the SIL Open Font License 1.1. See amaticsc-OFL.txt and bonheurroyale-OFL.txt for attribution and terms.
+
+## Australian place search
+
+Australian populated place names and coordinates are adapted from the [GeoNames Australia extract](https://download.geonames.org/export/dump/AU.zip), [GeoNames](https://www.geonames.org/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Selected populated places, state abbreviations, rounded coordinates and search aliases are used for lookup. This supplement does not change population estimates.
