@@ -19,3 +19,10 @@
 | cmocean | Kristen Thyng and contributors; https://matplotlib.org/cmocean/ |
 | GMT | Generic Mapping Tools contributors; https://docs.generic-mapping-tools.org/latest/reference/cpts.html |
 
+
+## Map art sources
+
+- City streets use [OpenFreeMap](https://openfreemap.org/), [© OpenMapTiles](https://openmaptiles.org/) and [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright) under the ODbL. The bundled Brisbane sample contains four original vector tiles at z13, x7577–7578 and y4746–4747. Retain attribution on printed or shared work.
+- [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen. The Everest example uses Terrarium tile 9/379/214. See the [full attribution by geographic area](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), including NASA SRTM and USGS. Observed relief depends on resolution.
+- [Natural Earth](https://www.naturalearthdata.com/) public domain, 1:10m Admin 0 Countries, Rivers and Lake Centerlines, Populated Places Simple. Simplified polygons and rivers, POP_MAX estimates and place names are bundled for offline use. No single reference year is implied.
+- ArcGIS Online items are linked to the original author JohnMNelson_esristyles. No Esri style packages are included. This independent project is not endorsed by Esri or John Nelson.

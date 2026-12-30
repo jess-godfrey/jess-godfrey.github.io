@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Build palettes from photos, style geographic data and export maps and GIS colours."><link rel="icon" href="fold.svg">
-<meta name="color-scheme" content="light dark"><title>Colour and Cartography Studio · v2.2</title>
+<meta name="color-scheme" content="light dark"><title>Colour and Cartography Studio · v2.3</title>
 <link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="atlas.css?v=22">
-</head>
+<link rel="stylesheet" href="art.css?v=23"></head>
 <body>
 <a href="#workspace" class="skip-link">Skip to palette editor</a>
 <header class="topbar">
@@ -23,7 +23,30 @@
  </aside>
  <main id="workspace" tabindex="-1">
   <div class="workspace-heading"><div><span class="eyebrow">THE COLOUR WORKBENCH</span><h1 id="paletteTitle">Estuary</h1><p id="paletteSubtitle">Sequential · Jess Godfrey</p></div><div class="workspace-actions"><button class="button secondary mobile-library" id="openLibrary">Palettes</button><button class="button secondary" id="saveBtn">☆ Save palette</button><button class="button primary" id="exportBtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v5h14v-5"/></svg>Export palette</button></div></div>
-  <section class="feature"><div><small>FIELD TOOLS</small><h2>Explore your colours</h2></div><button id="photoBtn">Pick from photo</button><button id="mapBtn">Map studio ↗</button></section>
+  <section class="feature"><div><small>FIELD TOOLS</small><h2>Explore your colours</h2></div><button id="photoBtn">Pick from photo</button><button id="styleBtn">Esri &amp; John Nelson</button><button id="artBtn">Make map art</button><button id="mapBtn">Map studio ↗</button></section>
+<dialog id="art" aria-labelledby="art-title">
+<header><div><small>JESS GODFREY  /  PRINT WORKSHOP</small><h2 id="art-title">Make map art</h2></div><button class="icon-button" aria-label="Close" onclick="this.closest('dialog').close()">×</button></header>
+<nav id="formats" aria-label="Poster type"><button>City streets</button><button>Ridgelines</button><button>Rivers</button><button>3D population</button></nav>
+<div class="art-grid"><aside>
+<section id="localArt"><label>City or town<input type="search" id="place" list="cityList" autocomplete="off" placeholder="Search places"></label><datalist id="cityList"></datalist>
+<div class="art-pair"><label>Latitude<input id="alat" type="number" min="-85" max="85" step="any"></label><label>Longitude<input id="alon" type="number" min="-180" max="180" step="any"></label></div>
+<label>Area<select id="area"></select></label>
+<button id="locate" class="button secondary">Load location</button> <button class="quiet" id="artReset">Example</button>
+<p>Loading sends tile coordinates to <span id="provider"></span>. Examples work offline.</p></section>
+<section id="regionArt"><label>Country or region<select id="region"></select></label><p id="regionNote"></p></section>
+<section id="design"><label>Poster title<input id="artName" maxlength="44"></label>
+<label>Colours<select id="coloursArt"><option>Current palette</option><option>Estuary</option><option>Canyon</option><option>Alpine</option><option>Graphite</option></select></label>
+<div class="art-pair"><label>Paper<select id="aPaper"><option>Ivory</option><option>Midnight</option><option>White</option></select></label><label>Format<select id="ratio"><option>Portrait</option><option>Square</option><option>Landscape</option></select></label></div>
+<label><span id="aLabel"></span><input type="range" id="strength" min="1" max="100"></label>
+<label><span id="bLabel"></span><input type="range" id="detail" min="1" max="100"></label>
+<label><input type="checkbox" id="caption" checked> Show title and details</label>
+</section>
+<button class="button primary" id="artDownload">Download PNG</button> <span id="dimensions"></span>
+</aside><div id="proof"><canvas id="poster" aria-label="Map poster preview"></canvas><p id="artStatus" role="status"></p><div id="artCredit"></div></div></div>
+</dialog>
+<dialog id="styleShelf" aria-label="Esri and John Nelson styles"><header><h2>Esri &amp; John Nelson</h2><button class="icon-button" aria-label="Close" onclick="this.closest('dialog').close()">×</button></header>
+<p>Explore the original ArcGIS Pro styles on ArcGIS Online. Each item opens in a new tab with its own download and terms of use.</p><div id="styleItems"></div>
+<h3>Try a browser effect</h3><p>These independent treatments use your colours on the current Map Studio layer. They do not load Esri style files.</p><div id="effectBtns" class="tools"></div></dialog>
 <dialog id="atlas" aria-labelledby="toolTitle"><div class="dialog-header"><h2 id="toolTitle"></h2><button class="icon-button" onclick="this.closest('dialog').close()" aria-label="Close">×</button></div>
 <section id="photoPanel">
 <label>Choose a photo <input type="file" id="imageFile" accept="image/png,image/jpeg,image/webp"></label>
@@ -38,7 +61,7 @@
 <label>Method<select id="method"><option>Equal intervals</option><option>Quantiles</option><option>Categories</option><option>Single colour</option></select></label>
 <label>Style<select id="look"><option>Current palette</option><option>Estuary</option><option>Canyon</option><option>Alpine</option></select></label>
 <label>Labels<select id="labels"></select></label>
-<label>Background<select id="paper"><option value="#eff4ef">Mist</option><option value="#ffffff">White</option><option value="#152931">Night</option></select></label>
+<label>Effect<select id="treatment"><option>Original</option><option>Night glow</option><option>Ink outlines</option><option>Paper layers</option><option>Soft wash</option></select></label><label>Background<select id="paper"><option value="#eff4ef">Mist</option><option value="#ffffff">White</option><option value="#152931">Night</option></select></label>
 <label>Opacity<input type="range" id="alpha" min="10" max="100" value="100"></label>
 <label>Point radius<input type="range" id="radius" min="1" max="18" value="6"></label>
 <label><input type="checkbox" id="edges" checked> Boundaries</label>
@@ -61,7 +84,7 @@
    </aside>
   </div>
   <section class="legend-layout" id="legendLab" hidden><aside class="panel legend-controls"><h2>Build your legend</h2><p class="small-note">Uses the current palette. Return to its tab to edit the colours.</p><label for="legendTitle">Title</label><input id="legendTitle" value="Resource potential" maxlength="100"><label for="legendSubtitle">Subtitle / units</label><input id="legendSubtitle" value="Relative index" maxlength="100"><div class="two-inputs"><div><label for="legendMin">Minimum</label><input id="legendMin" type="number" value="0"></div><div><label for="legendMax">Maximum</label><input id="legendMax" type="number" value="100"></div></div><label for="legendStyle">Style</label><select id="legendStyle"><option value="classed">Classed</option><option value="continuous">Continuous</option></select><label for="legendOrientation">Layout</label><select id="legendOrientation"><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select><label for="legendLabels">Class labels (one per line)</label><textarea id="legendLabels" rows="4" placeholder="Optional: one label per class"></textarea><label for="legendX">X axis label (bivariate)</label><input id="legendX" value="Resource potential" maxlength="80"><label for="legendY">Y axis label (bivariate)</label><input id="legendY" value="Grid access" maxlength="80"><label for="legendInk">Text colour</label><select id="legendInk"><option value="#212529">Shadow Grey</option><option value="#F8F9FA">Bright Snow</option></select><div class="legend-buttons"><button id="downloadSvg" class="button primary">Download SVG</button><button id="downloadPng" class="button secondary">Download PNG</button></div><p class="small-note">Transparent background · PNG at 3× resolution</p></aside><div class="panel legend-canvas"><div class="section-top"><h2>Legend preview</h2><span class="tag" id="legendModeTag">Sequential</span></div><div id="legendPreview" class="checkerboard"></div><p class="small-note">Ready to place in a map layout, report or presentation.</p></div></section>
-  <footer class="workspace-footer"><span>Colour and Cartography Studio <span class="footer-version">v2.2</span></span><span>Jess Godfrey<span class="footer-dot">·</span><button id="creditsBtn" class="quiet">Sources & credits</button></span><span id="storageStatus">Work stays in this browser</span></footer>
+  <footer class="workspace-footer"><span>Colour and Cartography Studio <span class="footer-version">v2.3</span></span><span>Jess Godfrey<span class="footer-dot">·</span><button id="creditsBtn" class="quiet">Sources & credits</button></span><span id="storageStatus">Work stays in this browser</span></footer>
  </main>
 </div>
 <dialog id="exportDialog"><div class="dialog-header"><div><span class="eyebrow">TAKE YOUR COLOURS WITH YOU</span><h2>Export palette</h2></div><button class="icon-button" data-close="exportDialog" aria-label="Close export dialog">×</button></div><div class="export-summary" id="exportSummary"></div><label for="exportFormat">Format</label><select id="exportFormat"><option value="hex">HEX list</option><option value="csv">CSV · colours & lightness</option><option value="python">Python · Matplotlib</option><option value="r">R · ggplot2 / biscale</option><option value="css">CSS</option><option value="qgis">QGIS style · XML</option><option value="stylx">ArcGIS Pro style · STYLX</option><option value="clr">ArcGIS Pro raster · CLR</option><option value="arcpy">ArcGIS Pro features · ArcPy</option><option value="gdal">GDAL colour relief · TXT</option><option value="cpt">GMT palette · CPT</option><option value="rustgis">RustGIS · RGISRAMP</option><option value="json">Palette project · JSON</option></select><p class="small-note" id="exportHint"></p><div class="two-inputs" id="exportRange"><div><label for="dataMin">Data minimum</label><input id="dataMin" type="number" value="0"></div><div><label for="dataMax">Data maximum</label><input id="dataMax" type="number" value="100"></div></div><pre id="exportCode" tabindex="0"></pre><div class="dialog-actions"><button class="button secondary" id="copyExport">Copy text</button><button class="button secondary" id="shareBtn">Copy palette link</button><button class="button primary" id="downloadExport">Download file</button></div></dialog>
@@ -72,5 +95,7 @@
 <dialog id="saveDialog"><div class="dialog-header"><h2>Save palette</h2><button class="icon-button" data-close="saveDialog" aria-label="Close save dialog">×</button></div><label for="saveName">Name</label><input id="saveName" maxlength="100"><p class="small-note">Saved on this browser. Download a palette project (JSON) for a portable backup.</p><div class="dialog-actions"><button id="confirmSave" class="button primary">Save to My palettes</button></div></dialog>
 <dialog id="aboutDialog"><div class="dialog-header"><h2>Made for your maps.</h2><button class="icon-button" data-close="aboutDialog" aria-label="Close about dialog">×</button></div><div id="aboutContent"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="sql-wasm-inline-1.17.0.js"></script><script src="palettes.js"></script><script src="engine.js?v=22"></script><script src="palette-import.js?v=22"></script><script src="stylx.js?v=22"></script><script src="studio.js?v=22"></script><script src="atlas.js"></script>
+<script src="sql-wasm-inline-1.17.0.js"></script><script src="palettes.js"></script><script src="engine.js?v=22"></script><script src="palette-import.js?v=22"></script><script src="stylx.js?v=22"></script><script src="studio.js?v=23"></script><script src="atlas.js?v=23"></script><script src="geography.js"></script><script src="art.js?v=23"></script>
 </body></html>
+
+

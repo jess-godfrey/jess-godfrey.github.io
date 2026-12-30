@@ -120,7 +120,8 @@ function draw(){
  if(mode<2&&nums.length&&nums[0]===nums.at(-1))mode=2;
  const cats=[...new Set(values.filter(valid).map(String))],groups=new Map(cats.map((k,i)=>[k,i%n]));
  const cuts=Array.from({length:n},(_,i)=>mode===1?nums[Math.ceil((i+1)*nums.length/n)-1]:nums[0]+(nums.at(-1)-nums[0])*(i+1)/n);
- const background=val('paper'),ink=background==='#152931'?'white':'#163745';
+ const treatment=val('treatment');
+ const background=treatment==='Night glow'?'#152931':val('paper'),ink=background==='#152931'?'white':'#163745';
  const svg=node('svg',{viewBox:'0 0 900 540',xmlns:NS});
  node('rect',{width:900,height:540,fill:background},svg);
  const layer=node('g',{opacity:+val('alpha')/100},svg),labels=node('g',{},svg);
@@ -145,6 +146,22 @@ function draw(){
  }
  return {...f,properties:{...f.properties,...(type==='LineString'?{stroke:color}:type==='Point'?{'marker-color':color}:{fill:color,'fill-opacity':+val('alpha')/100})}};
  });
+ if(treatment!=='Original'){
+ const defs=node('defs',{},svg),fx=node('filter',{id:'brush',x:'-25%',y:'-25%',width:'150%',height:'150%'},defs);
+ if(treatment==='Night glow'||treatment==='Paper layers'){
+ const glow=treatment==='Night glow';
+ node('feDropShadow',{dx:glow?0:3,dy:glow?0:5,stdDeviation:glow?5:2,'flood-color':glow?'#98ffe3':'#1a2531','flood-opacity':.8},fx);
+ }else if(treatment==='Soft wash'){
+ node('feTurbulence',{type:'fractalNoise',baseFrequency:.045,numOctaves:3,result:'noise'},fx);
+ node('feDisplacementMap',{in:'SourceGraphic',in2:'noise',scale:6,xChannelSelector:'R',yChannelSelector:'G'},fx);
+ node('feGaussianBlur',{stdDeviation:.7},fx);
+ }
+ if(treatment==='Ink outlines'){
+ layer.querySelectorAll('path,circle').forEach(el=>{if(el.getAttribute('fill')!=='none'){el.setAttribute('fill-opacity',.38);el.setAttribute('stroke',ink);el.setAttribute('stroke-width',1.2)}else el.setAttribute('stroke-dasharray','9 2')});
+ }else if(treatment==='Paper layers'&&data.length<150){
+ for(const el of layer.children)el.setAttribute('filter','url(#brush)');
+ }else layer.setAttribute('filter','url(#brush)');
+ }
  $('drawing').replaceChildren(svg);$('key').replaceChildren();
  legend=mode===3?['All features']:mode===2?cats.slice(0,40):cuts.map(x=>'≤ '+Number(x.toPrecision(5)));
  legend=legend.map((k,i)=>[colours[i%n],k]);if(missing)legend.push(['#A7AEB4','No data']);
@@ -180,5 +197,6 @@ $('png').onclick=()=>{
 };
 load(sample());
 })();
+
 
 

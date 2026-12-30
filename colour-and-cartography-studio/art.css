@@ -1,0 +1,25 @@
+﻿#art,#styleShelf{width:min(1140px,96vw);max-width:96vw;max-height:94dvh;padding:22px 26px;overflow:auto}
+#styleShelf{width:min(800px,96vw)}
+:is(#art,#styleShelf) header,#formats,.art-pair{display:flex;justify-content:space-between;align-items:center;gap:10px}
+#art small{color:var(--accent);font-size:10px;letter-spacing:.15em;font-weight:800}
+#art h2,#styleShelf h2{font-size:25px;margin:0}
+#formats{margin:16px 0;background:var(--soft);border-radius:10px;padding:4px;gap:4px}
+#formats button{flex:1;padding:10px;border:0;background:none;font-weight:650;color:var(--ink);border-radius:7px}
+#formats button[aria-pressed=true]{background:#287271;color:white}
+.art-grid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:22px}
+#art label{display:block;font-size:13px;font-weight:600;margin-bottom:9px}
+#art :is(input:not([type=checkbox]),select){display:block;width:100%;margin:3px 0;min-width:0;accent-color:#287271}
+#art input:is([type=search],[type=number]){font:inherit;border-radius:7px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:8px}
+.art-pair label{flex:1;min-width:0}
+#art p,#artCredit,#dimensions{font-size:12px;color:var(--muted);margin:8px 0}
+#art [hidden]{display:none!important}
+#proof{background:var(--soft);padding:18px;text-align:center;border-radius:12px;position:sticky;top:0;align-self:start}
+#poster{display:block;max-height:62dvh;max-width:100%;margin:0 auto;box-shadow:0 6px 20px #15293120;cursor:crosshair}
+#artCredit a,#styleItems a{color:var(--accent)}
+#styleItems{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:15px 0 22px}
+#styleItems a{background:var(--soft);padding:14px;border-radius:9px;text-decoration:none;font-weight:bold;border-left:4px solid #8ab17d}
+#styleItems a:hover{box-shadow:inset 0 0 0 2px var(--accent)}
+#styleItems small{display:block;color:var(--muted);font-weight:400}
+.feature{padding:16px;gap:8px}.feature button{font-size:14px;padding:10px 13px}
+.feature #artBtn{background:#bde6c2;color:#173c3e}
+@media(max-width:850px){.art-grid{display:flex;flex-direction:column;gap:10px}#proof{position:static;order:-1;padding:10px}#poster{max-height:43dvh}#formats button{font-size:12px;padding:8px 4px}#art,#styleShelf{padding:14px}#styleItems{grid-template-columns:1fr}}
