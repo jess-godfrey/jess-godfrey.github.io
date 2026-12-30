@@ -1,4 +1,4 @@
-﻿# Colour and Cartography Studio
+# Colour and Cartography Studio
 
 Open index.html in a modern browser with the accompanying files in the same directory. No build or API key is needed.
 
@@ -11,13 +11,12 @@ Open index.html in a modern browser with the accompanying files in the same dire
 
 ## Make map art
 
-Choose Make map art under Field Tools. Drag the preview or use arrows to move. Zoom with the wheel or +/- and select Fit to reset the view. These actions reframe loaded data. Load a new location or a wider extent for more coverage. A new map type resets the example location.
+Choose Make map art in the top toolbar. Drag the preview or use arrows to move. Zoom with the wheel or +/- and select Fit to reset the view. These actions reframe loaded data. Load a new location or a wider extent for more coverage. A new map type resets the example location.
 
 - Streets and ridges include offline examples. Select a town, paste decimal coordinates or choose a shortcut. Set a width and load the location. Requests go to OpenFreeMap or AWS Terrain Tiles. Small-scale tile coverage varies. For an overlay, import a layer in Map Studio, then choose Centre on my layer under Map settings in City streets. The overlay uses feature colours, not every map effect.
 - Rivers uses Natural Earth linework. For watershed colours choose a matching region and level, then Load watersheds. Local file users should download the standard HydroBASINS ZIP from the provided link and select it in the file picker. Watersheds are simplified and clipped against country outlines. A transcontinental country may require different regions. The lines are cartographic approximations, not a routing model.
 - Population starts with city estimates. Load WorldPop density requests a sampled 2020 grid for the country bounds, then clips it and averages samples per display cell. Values are people per square kilometre, not totals. Detail changes the aggregation. Tower heights and lighting are artistic. Use the same controls to compare individual views cautiously.
 - Lettering supports a second line and a local-language title. Glyphs depend on installed fonts. Page & colours offers A4/A3 sizes at 300 pixels per inch, social formats and custom dimensions. Print / PDF opens the browser print dialog. Check paper orientation, margins and scale there. PNG uses the displayed pixel dimensions.
-- Select Esri & John Nelson in Field Tools to open the original ArcGIS Pro items.
 
 Online services receive the requested tile coordinates, regional dataset or bounding box. Uploaded files are processed locally. See CREDITS.md for sources. Preserve attribution when sharing posters.
 

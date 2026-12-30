@@ -1,27 +1,6 @@
 (()=>{
 'use strict';
 const $=id=>document.getElementById(id),val=id=>$(id).value;
-const styles=[
- ['Firefly','Luminous points on dark backgrounds','93a6d9ea3b54478193ba566ab9d8b748'],
- ['Watercolor','Painted washes and edges','936edb7f57334763a8247d1019a9de51'],
- ['Pen and Ink','Illustrated linework','236a170ca687438d83fef046297d243f'],
- ['Sketch','Hand-drawn marks','365ce8ecdaa242ce9aabcd1668f8f660'],
- ['Hachure','Engraved terrain strokes','87abe491604e45629e562903450947b7'],
- ['Imhof','Relief and atmospheric colour','1f25b31793cd4e7391b0cd51b9b79783'],
- ['Paper Cut','Layered paper relief','6c01b3d015ce40eca7846941d6313fe8'],
- ['Cross Stitch','Embroidered symbols','16d986275e62408fa1027dee5b257028']
-];
-for(const [title,note,id] of styles){
- const a=document.createElement('a');a.href='https://www.arcgis.com/home/item.html?id='+id;
- a.target='_blank';a.rel='noopener noreferrer';a.textContent=title+' ↗';
- const sub=document.createElement('small');sub.textContent=note;a.append(sub);$('styleItems').append(a);
-}
-$('styleBtn').onclick=()=>$('styleShelf').showModal();
-for(const opt of $('treatment').options){
- const b=document.createElement('button');b.textContent=opt.text;
- b.onclick=()=>{$('styleShelf').close();$('treatment').value=opt.value;$('mapBtn').click()};
- $('effectBtns').append(b);
-}
 // Read only transport and hydrography from Mapbox vector tiles.
 function reader(bytes){
  let i=0;
