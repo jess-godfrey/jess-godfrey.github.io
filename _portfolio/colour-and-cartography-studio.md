@@ -1,4 +1,4 @@
-﻿---
+---
 title: "Colour and Cartography Studio"
 excerpt: "Sample a photograph, design a colour palette and try it on your own map."
 collection: portfolio
