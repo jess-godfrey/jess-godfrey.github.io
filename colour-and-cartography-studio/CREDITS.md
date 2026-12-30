@@ -26,3 +26,10 @@
 - [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) by Mapzen. The Everest example uses Terrarium tile 9/379/214. See the [full attribution by geographic area](https://github.com/tilezen/joerd/blob/master/docs/attribution.md), including NASA SRTM and USGS. Observed relief depends on resolution.
 - [Natural Earth](https://www.naturalearthdata.com/) public domain, 1:10m Admin 0 Countries, Rivers and Lake Centerlines, Populated Places Simple. Simplified polygons and rivers, POP_MAX estimates and place names are bundled for offline use. No single reference year is implied.
 - ArcGIS Online items are linked to the original author JohnMNelson_esristyles. No Esri style packages are included. This independent project is not endorsed by Esri or John Nelson.
+
+## Online map art options
+
+- [WorldPop 2020](https://doi.org/10.5258/SOTON/WP00674), University of Southampton, University of Louisville, Université de Namur and CIESIN, Columbia University. Global High Resolution Population Denominators Project. [Esri density service](https://worldpop.arcgis.com/arcgis/rest/services/WorldPop_Population_Density_1km/ImageServer). [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Grid samples are clipped, averaged and transformed into artistic towers.
+- [HydroBASINS](https://www.hydrosheds.org/products/hydrobasins), © WWF. Lehner, B. and Grill, G. (2013), Global river hydrography and network routing, Hydrological Processes 27, 2171–2186. The dataset is loaded on demand or provided by the user. Review the provider's terms and retain attribution in derived artwork.
+- Lerc JS 3.0.0, © Esri, Apache License 2.0, distributed unmodified. See LICENSE-Lerc.txt.
+- Workflow inspiration from [Cartography Studio](https://cartography-studio.netlify.app/) and [MapToPoster](https://github.com/originalankur/maptoposter).

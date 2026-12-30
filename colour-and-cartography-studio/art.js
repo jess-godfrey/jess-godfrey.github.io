@@ -1,4 +1,4 @@
-﻿(()=>{
+(()=>{
 'use strict';
 const $=id=>document.getElementById(id),val=id=>$(id).value;
 const styles=[
@@ -45,13 +45,14 @@ function streets(bytes,ox,oy){
  const zig=n=>n&1?-(n+1)/2:n/2;
  for(const part of reader(bytes).fields()[3]||[]){
   const layer=reader(part).fields(),name=decode(layer[1][0]),extent=layer[5]?.[0]||4096;
-  if(!['water','waterway','transportation'].includes(name))continue;
+  if(!['water','waterway','transportation','park','landcover','building'].includes(name))continue;
   const keys=(layer[3]||[]).map(decode),values=(layer[4]||[]).map(b=>decode(reader(b).fields()[1]?.[0]));
   for(const f of layer[2]||[]){
    const item=reader(f).fields();if(!item[4]||item[3]?.[0]===1)continue;
    const tags=reader(item[2]?.[0]||[]);let kind='';
    while(tags.more()){const k=keys[tags.number()],v=values[tags.number()];if(k==='class')kind=v}
-   const rank=name==='water'?0:name==='waterway'?1:['motorway','trunk','primary'].includes(kind)?5:['secondary','tertiary'].includes(kind)?4:['minor','residential','unclassified'].includes(kind)?3:2;
+   if(name==='landcover'&&!['wood','grass','park','forest'].includes(kind))continue;
+   const rank=name==='park'||name==='landcover'?-3:name==='building'?-2:['rail','transit'].includes(kind)?-1:kind==='path'?6:name==='water'?0:name==='waterway'?1:['motorway','trunk','primary'].includes(kind)?5:['secondary','tertiary'].includes(kind)?4:['minor','residential','unclassified'].includes(kind)?3:2;
    const path=new Path2D(),cmd=reader(item[4][0]);let x=0,y=0;
    while(cmd.more()){
     const h=cmd.number(),id=h&7,count=h>>3;
@@ -90,25 +91,25 @@ const coords=(lat,lon,z)=>{
  const n=2**z;return [(lon+180)/360*n,(1-Math.asinh(Math.tan(lat*rad))/pi)/2*n];
 };
 function example(){
+ fitView();loaded="";
  serial++;$('locate').disabled=false;
  if(mode===0){
   if(!brisbane)brisbane=geo.tiles.flatMap((s,i)=>streets(Uint8Array.from(atob(s),c=>c.charCodeAt(0)),Math.floor(i/2),i%2)).sort((a,b)=>a[0]-b[0]);
-  roadMap={paths:brisbane,x:1.192,y:.518,span:.96};
+  roadMap={paths:brisbane,x:1.192,y:.518,span:.82,z:13,left:7577,top:4746};
  }else terrain=geo.dem;
  const [name,lat,lon]=mode?['Everest',27.988,86.925]:['Brisbane',-27.47,153.026];
  $('artName').value=name;$('place').value='';$('alat').value=lat;$('alon').value=lon;
  frame=lat.toFixed(3)+'°  /  '+lon.toFixed(3)+'°';
- $('area').selectedIndex=1;
+ $('km').value=mode?69:3.56;$('subtitle').value=mode?'Nepal · China':'Australia';$('localTitle').value='';
  draw();
 }
 function choose(i){
- serial++;mode=i;$('locate').disabled=false;
+ scene(i);serial++;mode=i;$('locate').disabled=false;
  [...$('formats').children].forEach((b,j)=>b.setAttribute('aria-pressed',i===j));
  $('localArt').hidden=i>1;$('regionArt').hidden=i<2;
  const [a,b,x,y]=[['Street weight','Street detail',40,83],['Vertical relief','Number of ridges',52,48],['River weight','Tributary detail',47,86],['Tower height','Viewing angle',52,50]][i];
  setText('aLabel',a);setText('bLabel',b);$('strength').value=x;$('detail').value=y;
  setText('provider',i?'AWS Terrain Tiles':'OpenFreeMap');
- $('area').replaceChildren(...(i?['Regional','Mountain','Summit']:['Metro','City centre','Neighbourhood']).map((s,j)=>new Option(s,(i?8:12)+j)));
  if(i<2)example();
  else{
   $('region').value=i===2?'BRA':'IND';setRegion();
@@ -117,13 +118,19 @@ function choose(i){
 [...$('formats').children].forEach((b,i)=>b.onclick=()=>choose(i));
 $('artReset').onclick=example;
 $('locate').onclick=async()=>{
- const lat=+val('alat'),lon=+val('alon'),z=+val('area'),q=val('place').trim();
+ const pasted=val('place').match(/^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/);
+ if(pasted){$('alat').value=pasted[1];$('alon').value=pasted[2];$('place').value=''}
+ const lat=+val('alat'),lon=+val('alon'),km=num('km'),q=val('place').trim();
  if(q&&!geo.cities.some(c=>cityName(c)===q)){
   const match=geo.cities.find(c=>c[0].toLowerCase()===q.toLowerCase());
   if(!match)return status('Select a search result or clear the search and enter coordinates.');
   $('place').value=cityName(match);$('alat').value=match[3];$('alon').value=match[2];return $('locate').onclick();
  }
- if(!val('alat')||!val('alon')||Math.abs(lat)>85||Math.abs(lon)>180)return status('Enter latitude from −85 to 85 and longitude from −180 to 180.');
+ if(!Number.isFinite(lat)||!Number.isFinite(lon)||!val('alat')||!val('alon')||Math.abs(lat)>85||Math.abs(lon)>180)return status('Enter latitude from −85 to 85 and longitude from −180 to 180.');
+ if(km<1||km>3000)return status('Choose a width between 1 and 3000 km.');
+ const world=40075*Math.cos(lat*rad);
+ const z=Math.max(1,Math.min(mode?14:15,Math.floor(Math.log2(world/km))));
+ const span=Math.min(1,km*2**z/world);
  const token=++serial;status('Loading geography…');$('locate').disabled=true;
  const [x,y]=coords(lat,lon,z),left=Math.floor(x-.5),top=Math.floor(y-.5);
  try{
@@ -141,57 +148,266 @@ $('locate').onclick=async()=>{
   if(token!==serial)return;
   if(!mode){
    const paths=pieces.flat().sort((a,b)=>a[0]-b[0]);if(!paths.some(p=>p[0]>1))return status('No roads here. Try a different area. Previous poster retained.');
-   roadMap={paths,x:x-left,y:y-top,span:.98};
+   roadMap={paths,x:x-left,y:y-top,span,z,left,top};
   }else{
-   const pixels=ctx.getImageData(Math.round((x-left-.5)*256),Math.round((y-top-.5)*256),256,256).data;
+   const crop=document.createElement('canvas');crop.width=crop.height=256;const target=crop.getContext('2d');
+   target.imageSmoothingEnabled=false;target.drawImage(tmp,(x-left-span/2)*256,(y-top-span/2)*256,span*256,span*256,0,0,256,256);
+   const pixels=target.getImageData(0,0,256,256).data;
    terrain=Array.from({length:65536},(_,i)=>pixels[4*i]*256+pixels[4*i+1]-32768);
   }
+  fitView();loaded=lat+','+lon;$('localTitle').value='';$('subtitle').value=q.includes(' · ')?q.split(' · ')[1].split(' ')[0]:'';
   $('artName').value=q.split(' · ')[0]||(mode?'Ridgelines':'City streets');frame=lat.toFixed(3)+'°  /  '+lon.toFixed(3)+'°';draw();
  }catch{if(token===serial)status('Could not load online tiles. The previous poster is unchanged. Try Example for offline data.')}
  finally{if(token===serial)$('locate').disabled=false}
 };
 $('region').onchange=setRegion;
 function setRegion(){
+ serial++;fitView();grid=null;basins=null;setText('requestNote','');$('riverView').selectedIndex=0;
  region=geo.countries.find(c=>c[0]===val('region'));
  $('artName').value=region[1];land=region[2];
- setText('regionNote',mode===2?'Natural Earth river lines clipped to the selected outline. Colour varies by river rank.':'An oblique view of populated places. Tower height scales with the square root of the city estimate. Hover or tap to inspect.');
+ const c=geo.cities.find(p=>p[1]===region[0]);if(c){const x=c[2],y=c[3];$('continent').selectedIndex=x< -25?(y<13?0:5):x>110&&y<0?3:y>55&&x>50?6:y>36&&x<45?4:x>40?2:1}
+ 
+ updateLink();setText('regionNote',mode===2?'Natural Earth river lines clipped to the selected outline. Colour varies by river rank.':'An oblique view of populated places. Load a grid for density or use city estimates. Hover or tap to inspect.');
  draw();
 }
 let W,H,paper,ink,C,a,b;
 function route(points,project){
  const p=new Path2D();for(const [lon,lat] of points)p.lineTo(...project(lon,lat));return p;
 }
+
+const checked=id=>$(id).checked,num=id=>Number(val(id)),idx=id=>$(id).selectedIndex;
+let panX=0,panY=0,zoom=1,drag,raf,grid=null,basins=null;
+function redraw(){cancelAnimationFrame(raf);raf=requestAnimationFrame(()=>draw())}
+function fitView(){zoom=1;panX=panY=0}
+function moveBy(x,y){panX+=x;panY+=y;redraw()}
+function magnify(n,x=0,y=0){
+ const z=Math.max(.6,Math.min(12,zoom*n));panX=x-(x-panX)*z/zoom;panY=y-(y-panY)*z/zoom;zoom=z;redraw();
+}
+$('zoomIn').onclick=()=>magnify(1.2);$('zoomOut').onclick=()=>magnify(1/1.2);
+$('resetView').onclick=()=>{fitView();draw()};
+$('artClose').onclick=()=>$('art').close();
+$('printArt').onclick=()=>{draw(true);window.print();draw()};
+poster.addEventListener('wheel',e=>{
+ e.preventDefault();const r=poster.getBoundingClientRect();magnify(Math.exp(-Math.sign(e.deltaY)*.12),(e.clientX-r.left)/r.width-.5,(e.clientY-r.top)/r.height-.5);
+},{passive:false});
+poster.addEventListener('pointerdown',e=>{poster.setPointerCapture(e.pointerId);drag=[e.clientX,e.clientY]});
+poster.addEventListener('pointermove',e=>{if(!drag)return;moveBy((e.clientX-drag[0])/poster.clientWidth,(e.clientY-drag[1])/poster.clientHeight);drag=[e.clientX,e.clientY]});
+poster.onlostpointercapture=()=>drag=null;
+poster.onkeydown=e=>{
+ const cmd={ArrowLeft:()=>moveBy(-.04,0),ArrowRight:()=>moveBy(.04,0),ArrowUp:()=>moveBy(0,-.04),ArrowDown:()=>moveBy(0,.04),'+':()=>magnify(1.2),'=':()=>magnify(1.2),'-':()=>magnify(1/1.2),'0':()=>{fitView();draw()}}[e.key];
+ if(cmd){e.preventDefault();cmd()}
+};
+const spots=[
+ [['Paris',48.86,2.35,12,'France'],['Tokyo',35.681,139.767,14,'Japan','東京'],['Venice',45.438,12.335,4,'Italy','Venezia'],['Melbourne',-37.815,144.96,10,'Australia'],['Dubai',25.2,55.27,18,'UAE','دبي']],
+ [['Mount Fuji',35.36,138.73,42,'Japan','富士山'],['Grand Canyon',36.09,-112.11,100,'Arizona'],['Alps',45.83,6.86,170,'Europe'],['Kilimanjaro',-3.07,37.35,80,'Tanzania'],['Iceland',64.97,-19.02,550,'North Atlantic']]
+];
+function scene(i){
+ fitView();setText('requestNote','');$('art').querySelector('aside').scrollTop=0;
+ for(const [j,key] of ['streets','ridges','rivers','people'].entries())$(key+'Panel').hidden=j!==i;
+ $('hydro').hidden=i!==2;$('population').hidden=i!==3;
+ $('spots').replaceChildren();$('localTitle').value='';$('subtitle').value='';
+ for(const [name,lat,lon,km,country,local] of spots[i]||[]){
+  const button=document.createElement('button');button.textContent=name;
+  button.onclick=async()=>{$('place').value='';$('alat').value=lat;$('alon').value=lon;$('km').value=km;
+   await $('locate').onclick();if(mode===i&&loaded===lat+','+lon){$('artName').value=name;$('subtitle').value=country;$('localTitle').value=local||'';draw()}};
+  $('spots').append(button);
+ }
+}
+let loaded='';
+$('centreLayer').onclick=()=>{
+ const features=window.posterFeatures();if(!features.length)return status('Import your own layer in Map studio first.');
+ let x=Infinity,y=Infinity,r=-Infinity,t=-Infinity;
+ function bounds(p){if(Array.isArray(p[0]))return p.forEach(bounds);x=Math.min(x,p[0]);y=Math.min(y,p[1]);r=Math.max(r,p[0]);t=Math.max(t,p[1])}
+ features.forEach(f=>bounds(f.geometry.coordinates));$('place').value='';$('alat').value=(t+y)/2;$('alon').value=(r+x)/2;
+ $('km').value=Math.max(2,Math.min(3000,Math.ceil(180*Math.max(t-y,(r-x)*Math.cos((t+y)*rad/2)))));
+ $('overlay').checked=true;$('locate').click();
+};
+function overlay(k){
+ const xy=([lon,lat])=>{let [x,y]=coords(lat,lon,roadMap.z);return [x-roadMap.left,y-roadMap.top]};
+ for(const f of window.posterFeatures()){
+  const {type,coordinates}=f.geometry,p=f.properties;
+  g.fillStyle=p.fill||p['marker-color']||C.at(-1);g.strokeStyle=p.stroke||C[0];g.lineWidth=3/k;
+  for(const part of type.startsWith('Multi')?coordinates:[coordinates]){
+   if(type.endsWith('Point')){g.beginPath();g.arc(...xy(part),6/k,0,2*pi);g.fill();g.stroke();continue}
+   const path=new Path2D(),poly=type.endsWith('Polygon');for(const line of poly?part:[part])for(const pos of line)path.lineTo(...xy(pos));
+   if(poly){g.globalAlpha=.45;g.fill(path,'evenodd');g.globalAlpha=1}g.stroke(path);
+  }
+ }
+}
+function formats(){
+ const size=id=>Math.max(600,Math.min(6000,Math.round(num(id)||1200)));
+ return [[2000,2640],[2200,2200],[2880,1920],[2480,3508],[3508,4961],[3508,2480],[1080,1350],[1440,3120],[3840,2160],[size('widthPx'),size('heightPx')]][idx('ratio')];
+}
+
+function extent(){
+ let x=180,y=90,r=-180,t=-90;
+ for(const ring of land)for(const [lon,lat] of ring){x=Math.min(x,lon);r=Math.max(r,lon);y=Math.min(y,lat);t=Math.max(t,lat)}
+ return [x,y,r,t];
+}
+async function service(id,operation){
+ const ticket=serial;$(id).disabled=true;setText('requestNote','Loading data…');
+ try{const finish=await operation();if(ticket!==serial)return;finish();draw()}
+ catch(e){if(ticket===serial)setText('requestNote','Could not load data. '+(e.message||'Try again.')+' Existing view retained.')}
+ finally{$(id).disabled=false}
+}
+$('citiesOnly').onclick=()=>{serial++;grid=null;setText('requestNote','');draw()};
+$('getPop').onclick=()=>service('getPop',async()=>{
+ const bbox=extent(),[x,y,r,t]=bbox,ratio=(r-x)/(t-y);
+ const w=Math.max(20,Math.round(320*Math.min(1,ratio))),h=Math.max(20,Math.round(320*Math.min(1,1/ratio)));
+ const url='https://worldpop.arcgis.com/arcgis/rest/services/WorldPop_Population_Density_1km/ImageServer/exportImage?bbox='+bbox+'&bboxSR=4326&imageSR=4326&adjustAspectRatio=false&size='+w+','+h+'&format=lerc&lercVersion=1&time=1577836800000&pixelType=F32&compressionTolerance=0.1&f=image';
+ const response=await fetch(url,{signal:AbortSignal.timeout(35000)});
+ if(!response.ok)throw Error('WorldPop unavailable.');
+ const decoded=Lerc.decode(await response.arrayBuffer());
+ if(!decoded.pixels?.length)throw Error('No density values.');
+ return ()=>{grid={bbox,decoded};setText('requestNote','WorldPop 2020 · sampled density in people / km². Not population totals.')};
+});
+function gridCells(){
+ const {decoded,bbox:[x,y,r,t]}=grid,{pixels,width,height,mask}=decoded;
+ const n=num('gridN'),sx=Math.max(1,Math.round(width/n)),sy=Math.max(1,Math.round(height/n)),cells=[];
+ for(let j=0;j<height;j+=sy)for(let i=0;i<width;i+=sx){
+  let sum=0,count=0;
+  for(let v=j;v<Math.min(j+sy,height);v++)for(let u=i;u<Math.min(i+sx,width);u++){
+   const k=v*width+u,q=pixels[0][k];if((!mask||mask[k])&&q>=0&&q<1e7){sum+=q;count++}
+  }
+  if(sum>0)cells.push(['Density',region[0],x+(r-x)*(i+sx/2)/width,t-(t-y)*(j+sy/2)/height,Math.round(sum/count*10)/10]);
+ }
+ return cells.filter(c=>c[4]>0);
+}
+// Read only the .shp entry of a HydroBASINS standard ZIP.
+async function basinRings(buffer,bounds){
+ const zip=new DataView(buffer),u16=i=>zip.getUint16(i,true),u32=i=>zip.getUint32(i,true);
+ let tail=buffer.byteLength-22;
+ while(tail>0&&u32(tail)!==0x06054b50)tail--;
+ if(!tail)throw Error('Unexpected archive.');
+ let p=u32(tail+16);
+ for(let i=0;i<u16(tail+10);i++){
+  const name=new TextDecoder().decode(new Uint8Array(buffer,p+46,u16(p+28)));
+  if(/\.shp$/i.test(name)){
+   const offset=u32(p+42),start=offset+30+u16(offset+26)+u16(offset+28);
+   if(u32(p+24)>250e6)throw Error('Choose a larger basin size.');
+   const bytes=buffer.slice(start,start+u32(p+20));
+   const shp=new DataView(u16(p+10)===0?bytes:await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+   const f=j=>shp.getFloat64(j,true),int=j=>shp.getInt32(j,true),items=[];
+   const [l,b,r,t]=bounds,tol=(r-l)/2200;
+   for(let off=100;off+8<shp.byteLength;){
+    const length=shp.getUint32(off+4)*2,s=off+8;off=s+length;
+    if(!int(s)||f(s+4)>r||f(s+12)>t||f(s+20)<l||f(s+28)<b)continue;
+    const parts=int(s+36),total=int(s+40),base=s+44+4*parts,group=[];
+    for(let j=0;j<parts;j++){
+     const ring=[],end=j===parts-1?total:int(s+48+4*j);
+     for(let k=int(s+44+4*j);k<end;k++){
+      const x=f(base+k*16),y=f(base+k*16+8),last=ring.at(-1);
+      if(!last||Math.abs(x-last[0])+Math.abs(y-last[1])>tol)ring.push([x,y]);
+     }
+     if(ring.length>2)group.push(ring);
+    }
+    if(group.length)items.push(group);
+   }
+   return items;
+  }
+  p+=46+u16(p+28)+u16(p+30)+u16(p+32);
+ }
+ throw Error('No basin polygons found.');
+}
+function basinUrl(){
+ const code=['sa','af','as','au','eu','na','si','ar','gr'][idx('continent')],level=idx('level')+3;
+ return 'https://data.hydrosheds.org/file/hydrobasins/standard/hybas_'+code+'_lev0'+level+'_v1c.zip';
+}
+const updateLink=()=>$('basinLink').href=basinUrl();
+$('continent').onchange=$('level').onchange=updateLink;
+$('basinFile').onchange=()=>service('getBasin',async()=>{
+ const file=$('basinFile').files[0];$('basinFile').value='';
+ if(!file||file.size>120e6)throw Error('Choose a standard HydroBASINS ZIP under 120 MB.');
+ const rings=await basinRings(await file.arrayBuffer(),extent());
+ if(!rings.length)throw Error('No overlapping basins. Check the selected country.');
+ return ()=>{basins=rings;$('riverView').selectedIndex=2;setText('requestNote','Local watershed polygons · '+file.name)};
+});
+$('getBasin').onclick=()=>service('getBasin',async()=>{
+ const code=['sa','af','as','au','eu','na','si','ar','gr'][idx('continent')],level=idx('level')+3;
+ if(location.protocol==='file:')throw Error('Open the regional ZIP below for offline use.');
+ const response=await fetch(basinUrl(),{signal:AbortSignal.timeout(85000)});
+ if(!response.ok)throw Error('HydroSHEDS unavailable.');
+ const rings=await basinRings(await response.arrayBuffer(),extent());
+ if(!rings.length)throw Error('Choose the correct HydroBASINS region.');
+ return ()=>{basins=rings;$('riverView').selectedIndex=2;setText('requestNote','HydroBASINS · level '+level+' · '+code.toUpperCase()+' · clipped to selected country.')};
+});
+function towers(shape,project,head){
+ const density=!!grid,points=(density?gridCells():geo.cities.filter(c=>c[1]===region[0]&&c[4]>0)).map(c=>[...project(c[2],c[3]),c]).filter(([x,y])=>{
+  if(!density)return true;
+  const p=new DOMPoint(x,y).matrixTransform(g.getTransform());return g.isPointInPath(shape,p.x,p.y);
+ }).sort((p,q)=>p[1]-q[1]);
+ const max=Math.max(1,...points.map(p=>p[2][4])),angle=num('sun')*rad,light=num('altitude')*rad;
+ const sides=checked('hexagons')?6:4,turn=(b-.5)*pi*.86,tilt=Math.sin(num('tilt')*rad);
+ for(const [x,y,c] of points){
+  const f=(c[4]/max)**(1-.85*num('lift')/100),h=Math.max(1,f*head);
+  const w=(density?Math.min(W,H)/num('gridN')*.72:4+10*f)*(1-num('gap')*.009);
+  const colour=C[Math.min(C.length-1,Math.floor(f*C.length))];
+  const ring=Array.from({length:sides},(_,i)=>{const t=i*2*pi/sides+turn;return [w*Math.cos(t),w*tilt*Math.sin(t)]});
+  const face=(pts,fill)=>{g.beginPath();for(const [u,v] of pts)g.lineTo(x+u,y+v);g.closePath();g.fillStyle=fill;g.fill()};
+  if(checked('shadows')){const length=h*.23/Math.tan(light);g.strokeStyle='#10192425';g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(x-length*Math.cos(angle),y-length*tilt*Math.sin(angle));g.stroke()}
+  for(let i=0;i<sides;i++){
+   const [u,v]=ring[i],[q,r]=ring[(i+1)%sides];if(q>u)continue;
+   const quad=[[u,v],[q,r],[q,r-h],[u,v-h]];
+   face(quad,colour);face(quad,'rgba(0,0,0,'+(.26-.24*Math.cos((i+.5)*2*pi/sides+turn-angle)*Math.cos(light))+')');
+  }
+  const top=ring.map(([u,v])=>[u,v-h]);face(top,colour);face(top,'rgba(255,255,255,'+.4*Math.sin(light)+')');
+  marks.push({x,y,h,w,c});
+ }
+ status(points.length?points.length+' '+(density?'grid cells · peak sampled density '+max.toLocaleString()+' people/km²':'cities · largest estimate '+max.toLocaleString()+' people'):'No estimates available in this area.');
+}
+
 function paintStreets(){
- const {paths,x,y,span}=roadMap,k=Math.max(W,H)/span;
+ const {paths,x,y,span}=roadMap,k=W/span;
  g.translate(W/2-k*x,H/2-k*y);g.scale(k,k);g.lineCap='round';
  let count=0;
  for(const [rank,path,ox,oy] of paths){
-  if(rank>=2&&rank<5-Math.round(b*3))continue;
+  if(rank===-3&&!checked('parks')||rank===-2&&!checked('blocks')||rank===-1&&!checked('rails')||rank===6&&!checked('paths')||[0,1].includes(rank)&&!checked('water')||rank>=2&&rank<5-Math.round(b*3))continue;
   g.save();g.beginPath();g.rect(ox,oy,1,1);g.clip();
-  if(!rank){g.fillStyle=C.at(-1);g.globalAlpha=.58;g.fill(path,'evenodd')}
-  else{g.strokeStyle=rank===1?C.at(-1):C[Math.floor((5-rank)*(C.length-1)/4)];
-   g.lineWidth=[0,1,.45,.85,1.8,3][rank]*(.3+a*2.7)/k;g.stroke(path);count++}
+  if([-3,-2,0].includes(rank)){g.fillStyle=rank===-3?C.at(-2):rank===-2?ink:C.at(-1);g.globalAlpha=rank===0?.6:.2;g.fill(path,'evenodd')}
+  else{
+   if(rank===-1)g.setLineDash([4/k,2/k]);
+   g.strokeStyle=rank===-1?ink:rank===1?C.at(-1):C[Math.floor(Math.max(0,5-rank)*(C.length-1)/4)];
+   g.lineWidth=([0,1,.45,.85,1.8,3,.32][rank]||1.4)*(.3+a*2.7)/k;g.stroke(path);count++}
   g.restore();
  }
- status(count+' line features in the loaded tiles · '+frame);
+ if(checked('overlay'))overlay(k);
+ status(count+' line features · '+frame+(checked('overlay')&&!window.posterFeatures().length?' · Load a file in Map studio to overlay it.':''));
 }
 function paintRidges(){
- const rows=25+Math.round(b*115),low=Math.min(...terrain),high=Math.max(...terrain);
- const amp=H*(.08+a*.53);
- g.lineWidth=Math.min(2.5,H/rows*.25);g.lineJoin='round';
+ const rows=25+Math.round(b*150),low=Math.min(...terrain),high=Math.max(...terrain);
+ const amp=H*(.08+a*.53),smooth=Math.round(num('smooth')*.09),style=idx('ridgeLook');
+ if(checked('inset')){g.translate(.045*W,.045*H);g.scale(.91,.91)}
+ g.lineWidth=.45+num('pen')*.047;g.lineJoin='round';
  for(let i=0;i<rows;i++){
-  const t=i/(rows-1),p=new Path2D();
-  for(let j=0;j<256;j++){
-   const h=(terrain[Math.round(255*t)*256+j]-low)/Math.max(1,high-low);
-   p.lineTo(j*W/255,amp+(H-amp)*t-h*amp);
+  const t=i/(rows-1),y=Math.round(255*t);let p=new Path2D();
+  let length=0,peak=0,prev;
+  function finish(){
+   if(!length)return;
+   const f=style===2?peak:t;
+   g.strokeStyle=C[Math.min(C.length-1,Math.floor(f*C.length))];
+   g.globalAlpha=style===1?.14+t*.86:1;g.stroke(p);g.globalAlpha=1;
+   p.lineTo(prev,H+3);p.lineTo(start,H+3);p.closePath();
+   g.fillStyle=paper;g.fill(p);
+   if(style===3){g.fillStyle=g.strokeStyle;g.globalAlpha=.55;g.fill(p);g.globalAlpha=1}
   }
-  g.strokeStyle=C[Math.min(C.length-1,Math.floor(t*C.length))];g.stroke(p);
-  p.lineTo(W,H+5);p.lineTo(0,H+5);g.fillStyle=paper;g.fill(p);
+  let start=0;
+  for(let j=0;j<256;j++){
+   let sum=0;
+   for(let l=-smooth;l<=smooth;l++){
+    const q=Math.max(0,Math.min(255,j+l));sum+=terrain[[y*256+q,(255-y)*256+255-q,(255-q)*256+y,q*256+255-y][idx('bearing')]];
+   }
+   const elevation=sum/(smooth*2+1),h=(elevation-low)/Math.max(1,high-low);
+   const pos=j*W/255,yy=amp+(H-amp)*t-h*amp;
+   if(checked('dry')&&elevation<=0){finish();p=new Path2D();length=0;continue}
+   if(!length){p.moveTo(pos,yy);start=pos}else p.lineTo(pos,yy);
+   length++;prev=pos;peak=Math.max(peak,h);
+  }
+  finish();
  }
  status(rows+' ridges · '+low.toLocaleString()+' to '+high.toLocaleString()+' m · '+frame);
 }
 function paintRegion(){
- const rings=land,cols=mode===3,theta=cols?(b-.5)*pi*.86:0,tilt=cols?.58:1;
+ const rings=land,cols=mode===3,theta=cols?(b-.5)*pi*.86:0,tilt=cols?Math.sin(num('tilt')*rad):1;
  // Centre longitudes on the largest ring to limit antimeridian distortion.
  const big=rings.reduce((x,y)=>x.length>y.length?x:y);
  const ref=big[0][0],cos=Math.max(.2,Math.cos(rad*big.reduce((v,p)=>v+p[1],0)/big.length));
@@ -204,65 +420,100 @@ function paintRegion(){
  const head=cols?H*(.08+a*.36):0,k=Math.min((W-24)/(r-l),(H-head-24)/(d-t));
  const project=(lon,lat)=>{const [x,y]=rotate(lon,lat);return [W/2+(x-(r+l)/2)*k,(H+head)/2+(y-(t+d)/2)*k]};
  const shape=new Path2D();for(const ring of rings){const p=route(ring,project);p.closePath();shape.addPath(p)}
- g.fillStyle=ink;g.globalAlpha=.07;g.fill(shape);g.globalAlpha=.48;g.strokeStyle=ink;g.lineWidth=1.25;g.stroke(shape);g.globalAlpha=1;
+ if(!cols||checked('ground')){g.fillStyle=ink;g.globalAlpha=.07;g.fill(shape);g.globalAlpha=.48;g.strokeStyle=ink;g.lineWidth=1.25;g.stroke(shape);g.globalAlpha=1;}
  if(!cols){
   g.clip(shape);g.lineJoin='round';g.lineCap='round';
+  const style=idx('riverView');
+  if(style>=2&&!basins)status('Load watersheds under Location to enable this view.');
+  if(style>=2&&basins){
+   const areas=basins.map(group=>{const p=new Path2D();for(const ring of group){const q=route(ring,project);q.closePath();p.addPath(q)}return p});
+   if(style===2){
+    areas.forEach((area,i)=>{g.fillStyle=C[i%C.length];g.fill(area,'evenodd');g.strokeStyle=paper;g.lineWidth=.8;g.stroke(area)});
+    if(!checked('streams'))return status('HydroBASINS · catchments clipped by country');
+   }else{
+    g.save();g.resetTransform();
+    const buf=document.createElement('canvas');buf.width=poster.width;buf.height=poster.height;const ctx=buf.getContext('2d');
+    g.restore();ctx.setTransform(g.getTransform());
+    areas.forEach((area,i)=>{ctx.fillStyle=C[i%C.length];ctx.fill(area,'evenodd')});
+    g._basinPattern=g.createPattern(buf,'no-repeat');g._basinPattern.setTransform(g.getTransform().inverse());
+   }
+  }
   let count=0;
   const edges=rings.flat(),xs=edges.map(p=>p[0]),ys=edges.map(p=>p[1]);
   const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
   for(const [rank,pts] of geo.rivers){
    if(rank>2+Math.round(b*11)||!pts.some(([x,y])=>x>=minX&&x<=maxX&&y>=minY&&y<=maxY))continue;
    g.strokeStyle=C[Math.min(C.length-1,Math.floor(Math.max(0,rank-1)/11*C.length))];
-   g.lineWidth=(.45+3*a)*Math.max(.42,2.4-rank*.19);g.stroke(route(pts,project));count++;
+   if(style===1)g.strokeStyle=C[0];
+   if(basins&&style===2)g.strokeStyle=paper;
+   if(basins&&style===3)g.strokeStyle=g._basinPattern;
+   g.shadowBlur=num('glow')*.15;g.shadowColor=C[0];
+   g.lineWidth=(.45+3*a)*(checked('wide')?Math.max(.42,2.4-rank*.19):1);g.stroke(route(pts,project));count++;
   }
+  if(style>=2&&!basins)return;
   status(count?'River networks · Natural Earth 1:10m · small streams may be absent.':'No river lines available at this detail. Try another region or increase detail.');
  }else{
-  const points=geo.cities.filter(c=>c[1]===region[0]&&c[4]>0).map(c=>[...project(c[2],c[3]),c]).sort((p,q)=>p[1]-q[1]);
-  const max=Math.max(1,...points.map(p=>p[2][4]));
-  for(const [x,y,c] of points){
-   const f=Math.sqrt(c[4]/max),h=Math.max(2,f*head),w=3+9*f;
-   const colour=C[Math.min(C.length-1,Math.floor(f*C.length))];
-   function face(vertices,fill){g.beginPath();for(const [u,v] of vertices)g.lineTo(x+u,y+v);g.closePath();g.fillStyle=fill;g.fill()}
-   const left=[[-w,0],[0,w/2],[0,w/2-h],[-w,-h]],right=[[0,w/2],[w,0],[w,-h],[0,w/2-h]];
-   const top=[[0,w/2-h],[w,-h],[0,-w/2-h],[-w,-h]];
-   for(const s of [left,right,top])face(s,colour);
-   face(right,'#0005');face(top,'#fff6');marks.push({x,y,h,w,c});
-  }
-  status(points.length?points.length+' places · tallest tower '+max.toLocaleString()+' people · city estimates, not gridded density.':'No city estimates here. Try a larger country.');
+  towers(shape,project,head);
  }
 }
-function draw(){
- const [width,height]=[[1000,1320],[1100,1100],[1440,960]][$('ratio').selectedIndex];
- poster.width=width*2;poster.height=height*2;g.scale(2,2);marks=[];
- paper=['#F8F5EB','#102536','#fff'][$('aPaper').selectedIndex];ink=paper==='#102536'?'#EFF5EE':'#183342';
- C=(presets[$('coloursArt').selectedIndex]||studio.colours()).slice();
+
+let originX,originY,pw,ph;
+function draw(full=false){
+ const [px,py]=formats(),scale=full===true?1:Math.min(1,1550/Math.max(px,py));
+ const width=pw=1000*Math.sqrt(px/py*1.32),height=ph=width*py/px;
+ poster.width=Math.round(px*scale);poster.height=Math.round(py*scale);g.scale(poster.width/width,poster.height/height);marks=[];
+ paper=['#F8F5EB','#102536','#fff'][idx('aPaper')];ink=paper==='#102536'?'#EFF5EE':'#183342';
+ C=(presets[idx('coloursArt')]||studio.colours()).slice();
  if(paper==='#102536')C=C.map(h=>'#'+h.slice(1).match(/../g).map(n=>Math.round(parseInt(n,16)*.74+66).toString(16).padStart(2,'0')).join(''));
- a=+val('strength')/100;b=+val('detail')/100;
- const title=$('caption').checked;
- W=width-96;H=height-(title?235:102);
+ a=num('strength')/100;b=num('detail')/100;
+ const title=checked('caption'),layout=idx('layout'),local=checked('showLocal')&&val('localTitle'),padding=num('margin')*.95;
+ const block=title&&layout<4?Math.min(height*.32,156+(local?45:0)):0;
+ W=width-padding*2;H=height-2*padding-block-32;
+ originX=padding;originY=padding+(layout===3?block:0);
  g.fillStyle=paper;g.fillRect(0,0,width,height);
- g.save();g.translate(48,40);g.beginPath();g.rect(0,0,W,H);g.clip();
+ g.save();g.translate(originX,originY);g.beginPath();g.rect(0,0,W,H);g.clip();
+ g.translate(panX*width+W/2,panY*height+H/2);g.scale(zoom,zoom);g.translate(-W/2,-H/2);
  if(!mode)paintStreets();else if(mode===1)paintRidges();else paintRegion();
- g.restore();g.fillStyle=ink;g.textAlign='center';
- if(title){
-  g.font='600 58px Georgia,serif';g.fillText(val('artName'),width/2,height-106,W);
-  g.font='600 17px Arial';g.fillText(['CITY STREETS   /   '+frame,'RIDGELINES   /   '+frame,'RIVER NETWORK   /   '+region?.[1],'CITY POPULATION   /   HEIGHT ∝ √POPULATION'][mode],width/2,height-65,W);
+ g.restore();
+ if(checked('vignette')){
+  const grad=g.createLinearGradient(0,originY,0,originY+H);grad.addColorStop(0,paper);grad.addColorStop(.18,paper+'00');grad.addColorStop(.8,paper+'00');grad.addColorStop(1,paper);g.fillStyle=grad;g.fillRect(originX,originY,W,H);
  }
- const credit=['OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors · openstreetmap.org/copyright','Terrain Tiles · Mapzen / AWS · NASA SRTM, USGS & contributors · github.com/tilezen/joerd','Natural Earth · Rivers and lake centerlines','Natural Earth · Populated places · POP_MAX estimates'][mode];
- g.font='15px Arial';g.fillText(credit,width/2,height-23,W);
- $('artCredit').innerHTML=['<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>','<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles sources and attribution</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>'][mode].replaceAll('<a ','<a target="_blank" rel="noopener" ');
- setText('dimensions',poster.width+' × '+poster.height);
+ g.fillStyle=ink;g.textAlign='center';
+ const hydro=mode===2&&basins&&idx('riverView')>=2,pop=mode===3&&grid;
+ if(title){
+  const centre=layout===3?padding+12:width/2,base=layout===3?padding+block*.5:height-padding-96;
+  const font=['Georgia,serif','Arial,sans-serif','monospace'][idx('fontArt')];
+  if(layout===2||layout===4){
+   g.fillStyle=layout===2?ink:paper+'ec';g.fillRect(padding,base-66-(local?44:0),W,145+(local?44:0));
+   g.fillStyle=layout===2?paper:ink;
+  }
+  if(layout===3)g.textAlign='left';
+  g.font='600 '+(28+num('letterSize')*.56)+'px '+font;
+  g.letterSpacing=layout===1?'10px':'0px';g.fillText(layout===1?val('artName').toUpperCase():val('artName'),centre,base,W-30);
+  g.letterSpacing='0px';g.font='600 20px Arial';
+  const sub=val('subtitle')||['City streets','Ridgelines',hydro?'Watersheds':'River network',pop?'Population density · 2020':'City population'][mode];
+  g.fillText(sub,centre,base+34,W-32);
+  if(mode<2&&checked('showCoords')){g.font='16px monospace';g.fillText(frame,centre,base+61,W-24)}
+  if(local){g.font='32px '+font;g.fillText(local,centre,base-65,W-24)}
+ }
+ g.fillStyle=ink;g.textAlign='center';
+ const credit=['OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors · openstreetmap.org/copyright','Terrain Tiles · Mapzen / AWS · NASA SRTM, USGS & contributors · github.com/tilezen/joerd',hydro?'HydroBASINS © WWF · HydroSHEDS · Lehner & Grill (2013) · Natural Earth':'Natural Earth · Rivers and lake centerlines',pop?'WorldPop 2020 · University of Southampton · CC BY 4.0 · Esri · Natural Earth':'Natural Earth · Populated places · POP_MAX estimates'][mode];
+ g.font='15px Arial';g.fillText(credit,width/2,height-11,width-30);
+ $('artCredit').innerHTML=(hydro?'<a href="https://www.hydrosheds.org/products/hydrobasins">HydroBASINS</a> · ':pop?'<a href="https://www.worldpop.org/">WorldPop 2020</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · ':'')+['<a href="https://openfreemap.org/">OpenFreeMap</a> · <a href="https://openmaptiles.org/">© OpenMapTiles</a> · <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors</a>','<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Terrain Tiles sources</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>','<a href="https://www.naturalearthdata.com/">Natural Earth</a>'][mode];
+ for(const link of $('artCredit').querySelectorAll('a')){link.target='_blank';link.rel='noopener'}
+ $('customPage').hidden=idx('ratio')!==9;
+ setText('dimensions',px+' × '+py+' px');
 }
 poster.onpointermove=poster.onpointerdown=e=>{
- if(mode!==3)return;
- const rect=poster.getBoundingClientRect(),x=(e.clientX-rect.left)*poster.width/2/rect.width-48,y=(e.clientY-rect.top)*poster.height/2/rect.height-40;
- const p=marks.findLast(m=>Math.abs(m.x-x)<m.w+5&&y>=m.y-m.h-7&&y<=m.y+7);
- setText('artStatus',p?p.c[0]+' · '+p.c[4].toLocaleString()+' people':statusText);
+ if(mode!==3||drag)return;
+ const rect=poster.getBoundingClientRect(),x=((e.clientX-rect.left)*pw/rect.width-originX-W/2-panX*pw)/zoom+W/2,y=((e.clientY-rect.top)*ph/rect.height-originY-H/2-panY*ph)/zoom+H/2;
+ const p=marks.findLast(m=>Math.abs(m.x-x)<m.w+4&&y>=m.y-m.h-4&&y<=m.y+4);
+ setText('artStatus',p?p.c[0]+' · '+p.c[4].toLocaleString()+(grid?' people/km²':' people'):statusText);
 };
-$('design').oninput=draw;
+$('design').oninput=redraw;
 $('artDownload').onclick=()=>{
+ draw(true);
  const a=document.createElement('a');a.download=(val('artName').replace(/[^a-z0-9_-]+/gi,'-')||'map')+'.png';
- poster.toBlob(blob=>{a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
+ poster.toBlob(blob=>{if(!blob)return status('Try a smaller page.');a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});draw();
 };
 })();
-

@@ -1,4 +1,4 @@
-﻿#art,#styleShelf{width:min(1140px,96vw);max-width:96vw;max-height:94dvh;padding:22px 26px;overflow:auto}
+#art,#styleShelf{width:min(1140px,96vw);max-width:96vw;max-height:94dvh;padding:22px 26px;overflow:auto}
 #styleShelf{width:min(800px,96vw)}
 :is(#art,#styleShelf) header,#formats,.art-pair{display:flex;justify-content:space-between;align-items:center;gap:10px}
 #art small{color:var(--accent);font-size:10px;letter-spacing:.15em;font-weight:800}
@@ -23,3 +23,42 @@
 .feature{padding:16px;gap:8px}.feature button{font-size:14px;padding:10px 13px}
 .feature #artBtn{background:#bde6c2;color:#173c3e}
 @media(max-width:850px){.art-grid{display:flex;flex-direction:column;gap:10px}#proof{position:static;order:-1;padding:10px}#poster{max-height:43dvh}#formats button{font-size:12px;padding:8px 4px}#art,#styleShelf{padding:14px}#styleItems{grid-template-columns:1fr}}
+
+#art{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:none;padding:0;border-radius:0;overflow:hidden}
+#art[open]{display:grid;grid-template-rows:66px minmax(0,1fr)}
+#art header{padding:0 24px;border-bottom:1px solid var(--line);justify-content:flex-start;gap:16px}
+#art h2{font-size:20px;letter-spacing:-.04em}#dimensions{margin-left:auto}
+#art .art-grid{display:grid;grid-template-columns:344px minmax(0,1fr);gap:0;min-height:0}
+#art aside{overflow:auto;overscroll-behavior:contain;padding:8px 20px 60px}
+#formats{display:grid;grid-template-columns:1fr 1fr;margin:10px 0;gap:5px}
+#formats button{font-size:13px;text-align:left;padding:10px 6px;display:flex;align-items:center;gap:6px}
+#formats span{font:20px Georgia}
+#art summary{padding:13px 0;font-weight:750;font-size:15px;cursor:pointer}
+#art details{border-bottom:1px solid var(--line)}
+#art details>div{padding-bottom:12px}
+#art :is(select,input:not([type=checkbox],[type=range])){border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:6px;padding:7px;font:14px system-ui}
+#art input[type=checkbox]{accent-color:#287271}
+#art input[type=range]{height:16px}
+#art .checks{display:grid;grid-template-columns:1fr 1fr}
+.checks p,.checks button{grid-column:1/-1}
+#spots{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:12px}
+#spots button,.art-tools button{border:0;border-radius:6px;background:var(--soft);color:var(--ink);padding:6px 9px;font-size:12px}
+#spots button:hover,.art-tools button:hover{background:#287271;color:white}
+#art #proof{display:flex;flex-direction:column;position:static;align-self:stretch;align-items:center;min-height:0;min-width:0;border-radius:0;background:radial-gradient(#78988d33 .8px,transparent 1px) 0 0/16px 16px,var(--soft);padding:22px 20px 9px}
+#canvasRoom{width:100%;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;container-type:size}
+#art #poster{max-width:100cqw;max-height:100cqh;cursor:grab;touch-action:none;box-shadow:0 6px 19px #0e26332a}
+#poster:active{cursor:grabbing}
+.art-tools{display:flex;align-items:center;gap:5px;padding:5px;margin:14px 0 2px;background:var(--panel);border-radius:10px;box-shadow:0 2px 9px #15293112}
+.art-tools span{padding:0 10px;font-size:12px}
+#artCredit,#artStatus{margin:3px 0!important}#requestNote{color:var(--accent)!important}
+@media(max-width:760px){
+ #art[open]{grid-template-rows:54px 1fr}#art header{gap:6px;padding:0 8px}#art header img,#art #dimensions,.art-tools span{display:none}
+ #art h2{margin-right:auto;font-size:16px}#art header button{font-size:12px;padding:6px}
+ #art .art-grid{grid-template-columns:1fr;grid-template-rows:46dvh minmax(0,1fr)}
+ #art #proof{grid-row:1;padding:8px}#art aside{grid-row:2}#artCredit{display:none}.art-tools{margin:4px 0;padding:2px}
+}
+@media print{body>*:not(#art),#art header,#art aside,#proof>*:not(#canvasRoom){display:none!important}
+ #art[open],#art .art-grid,#art #proof,#canvasRoom{position:static;display:block;padding:0;margin:0;width:100%;height:auto;overflow:visible;container-type:normal;background:white}
+ #art #poster{max-width:100%;max-height:97vh;box-shadow:none}#art::backdrop{background:white}}
+
+#art #basinLink{color:var(--accent);text-decoration:underline}#art input[type=file]{font-size:11px!important}#art .art-grid aside{scrollbar-width:thin}#art summary{list-style-position:inside}#art details>div{margin:0}#art section{margin:0}#art label{margin-top:0}#art details>div>section>label{margin-top:0}

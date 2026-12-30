@@ -1,4 +1,4 @@
-﻿(()=>{
+(()=>{
 'use strict';
 const $=id=>document.getElementById(id),val=id=>$(id).value,report=t=>$('issue').textContent=t;
 function openTool(map){
@@ -79,6 +79,7 @@ function parse(text,name){
  const obj=JSON.parse(text);return obj.features||[obj.type==='Feature'?obj:feature(obj.type,obj.coordinates,{})];
 }
 let data=[],zoom=1,dx=0,dy=0,project,styled,legend;
+window.posterFeatures=()=>data[0]?.properties?.demo?[]:styled||[];
 function load(features){
  let l=Infinity,b=Infinity,r=-Infinity,t=-Infinity;
  const check=p=>{
