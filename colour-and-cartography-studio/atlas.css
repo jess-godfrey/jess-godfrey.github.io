@@ -36,7 +36,7 @@
 }
 
 #atlas #islandTools label{display:flex;align-items:center;gap:7px}
-#atlas #placeLabels{margin:0;width:16px;height:16px}
+#atlas #illustrated,#atlas #placeLabels{margin:0;width:16px;height:16px}
 #mapPanel.island #mapStrip{display:flex;flex-wrap:wrap;background:none}
 #mapPanel.island #mapStrip button{flex:1 1 35px}
 #mapPanel.island #mapStrip button:hover{outline:2px solid var(--ink);outline-offset:-2px}

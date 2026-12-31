@@ -87,3 +87,7 @@ Open Map studio to explore a fictional island offline. The Map view menu switche
 Select a feature type and then a swatch to recolour it. Click a particular lake, forest, park or settlement on the map to override it individually. Remove override returns it to its group. Pan and zoom to compare layers. Highland contours use the palette in sequence for elevation bands. Changing palettes or resetting colours clears overrides. Edits last for this session.
 
 Export a PNG or SVG with the key. The illustration has no real geographical coordinates. Styled GeoJSON remains available for imported maps and the original terrain sample.
+
+## Illustrated towns
+
+Choose Map studio and Harbour city to explore Port Lumen and Eastbank. Illustrated towns adds roof ridges, quays, boats, trees and market squares. Use Buildings for roofs and boats, Roads for lanes and piers, and Forest for tree crowns. Select a particular town's rooftops or a wharf to override it. Turn Illustrated towns off to compare the same assignments without the decorative highlights or shadows. Both views export to PNG and SVG.

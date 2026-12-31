@@ -140,6 +140,7 @@ const westernRelief=[
 const islandScenes=[['Island overview',450,270,1],['Highland contours',273,134,2.34],['River valley',472,284,2.2],['Harbour city',591,376,3.25],['Lakes & forests',636,173,2.35]];
 const islandRoles=['Sea','Land','Forest','Parks','Lakes','River','Streams','Roads','Settlements','Buildings','Contours','Labels'];
 const islandBase=['#9ACCD2','#F6F0D9','#75A58C','#B6CF88','#67AFBC','#318398','#4096A6','#CE7850','#E8C9A2','#A16B57','#957B55','#193F47'];
+const lotChecks=[];
 let island=true,active=2,individual=null,scheme='',assignments=[],exceptions=new Map();
 function islandMap(p){
  const c=p.values,scene=islandScenes[+$('islandView').value],topo=scene===islandScenes[1];
@@ -188,13 +189,55 @@ function islandMap(p){
  }
  const coast=shoreline('M70 300 Q99 282 85 263 L57 254 73 243 91 246 113 224 108 204 132 205 Q150 201 130 176 L143 145 173 139 184 113 209 119 228 94 255 96 263 76 285 79 307 49 333 55 340 71 376 74 396 95 433 87 446 100 Q433 128 466 128 L484 112 509 123 553 93 577 101 607 75 642 89 676 72 706 92 704 111 735 110 758 135 750 149 791 171 781 186 809 209 843 214 821 238 790 243 Q759 261 794 279 L817 280 810 303 771 322 750 313 739 332 705 346 698 372 660 386 654 403 631 408 620 425 Q584 410 568 420 L550 438 524 437 515 460 487 453 461 480 439 475 435 493 398 478 373 486 357 468 320 473 297 453 264 464 242 436 209 430 198 406 158 403 156 385 129 380 135 358 103 352 92 325 64 324Z');
  node('path',{d:coast},node('clipPath',{id:'foldCoast'},defs));
- const g=node('g',{id:'islandPan',transform:'translate('+(450+dx)+' '+(270+dy)+') scale('+zoom*scene[3]+') translate('+(-scene[1])+' '+(-scene[2])+')'},svg);
+ const harbour=$('illustrated').checked&&scene===islandScenes[3];
+ const framing=harbour?[null,584,389,3.36]:scene;
+ const g=node('g',{id:'islandPan',transform:'translate('+(450+dx)+' '+(270+dy)+') scale('+zoom*framing[3]+') translate('+(-framing[1])+' '+(-framing[2])+')'},svg);
  function bind(el,i,id){
   el.style.cursor='pointer';el.onclick=()=>select(i,id);
   node('title',{},el,(id||islandRoles[i])+' · '+colour(i,id));return el;
  }
  bind(node('rect',{x:-50000,y:-50000,width:100000,height:100000,fill:colour(0)},g),0);
  const path=(parent,d,i,id,w,attrs={})=>bind(node('path',{d,fill:w?'none':colour(i,id),stroke:w?colour(i,id):'none','stroke-width':w||0,'stroke-linecap':'round','stroke-linejoin':'round',...attrs},parent),i,id);
+ // Small reusable ink drawings. The base fills always follow the selected palette.
+ const illustrated=$('illustrated').checked,port=illustrated&&scene===islandScenes[3];
+ const ink=colour(11),paper=colour(1);
+ const group=(parent,transform)=>node('g',{transform},parent);
+ const ornament=(parent,d,fill,stroke='none',width=.24,opacity=1)=>node('path',{d,fill,stroke,'stroke-width':width,opacity,'pointer-events':'none','stroke-linecap':'round','stroke-linejoin':'round'},parent);
+ const disk=(parent,cx,cy,r,fill,stroke='none',w=.25,opacity=1)=>node('circle',{cx,cy,r,fill,stroke,'stroke-width':w,opacity,'pointer-events':'none'},parent);
+ function stamp(parent,id,x,y,a,size,index,name){
+  const el=node('use',{href:'#'+id,transform:'translate('+x+' '+y+') rotate('+a+') scale('+size+')',fill:colour(index,name)},parent);
+  return bind(el,index,name);
+ }
+ if(illustrated){
+  const roof=node('g',{id:'gable'},defs);
+  ornament(roof,'M-3 -1.5H4V3H-3Z',ink,'none',0,.28);
+  node('rect',{x:-3.3,y:-2.15,width:6.6,height:4.3,rx:.22,stroke:ink,'stroke-width':.28},roof);
+  ornament(roof,'M-3.2 -2H3.2L1.65 0H-1.65Z','#fff','none',0,.34);
+  ornament(roof,'M3.2 -2V2H-3.2L-1.65 0H1.65Z',ink,'none',0,.24);
+  ornament(roof,'M-3.2 -2L-1.65 0H1.65L3.2 -2M1.65 0L3.2 2M-1.65 0L-3.2 2','none',ink,.15);
+  ornament(roof,'M-1 -1.9h.85v.85H-1Z',paper,ink,.18);
+  const tree=node('g',{id:'crown'},defs);
+  disk(tree,.7,.85,2.2,ink,'none',0,.28);
+  node('path',{d:'M-2 0Q-2.6 -1.6 -1 -1.8Q0 -3 1 -1.9Q2.8 -1.8 2 -.3Q3 1.3 1.2 1.6Q.3 3 -.9 1.8Q-2.9 1.8 -2 0Z',stroke:ink,'stroke-width':.22},tree);
+  disk(tree,-.52,-.66,1.2,'white','none',0,.26);
+  ornament(tree,'M-1.3 1Q.6 1.5 1.4 -.3Q1.9 2 -1.3 1',ink,'none',0,.38);
+  const ship=node('g',{id:'cutter'},defs);
+  ornament(ship,'M-5 3Q0 6 9 1Q2 2 -5 3',ink,'none',0,.24);
+  node('path',{d:'M-7 -1.45Q-1 -4 8 0Q0 4 -7 1.45Z',stroke:ink,'stroke-width':.36},ship);
+  ornament(ship,'M-5 -1L-5 1M-3 -1.6V1.6M-1 -1.8V1.8M2 0H10','none',ink,.26);
+  ornament(ship,'M-1 -3Q3 -5 5 -.2L-1 1Z',paper,ink,.23);
+  ornament(ship,'M-1 1L-1 -3L-5 -.8Q-4 1 -1 1',paper,ink,.22);
+  ornament(ship,'M-1 1L-1 -3L5 -.2Z',ink,'none',0,.13);
+  ornament(ship,'M-9 -2l-4 -1M-10 1l-5 1M-8 0h-3','none','white',.35,.85);
+  for(const [width,opacity] of [[23,.1],[14,.16],[8,.24],[3,.45],[.8,.88]])ornament(g,coast,'none','white',width,opacity);
+  for(const offset of [2,6,10])ornament(g,coast,'none',ink,offset,.055);
+  for(let j=0;j<260;j++){
+   const x=452+((j*73.43)%270),y=380+((j*41.32)%110);
+   ornament(g,'M'+x+' '+y+'q1.2 1 2.5 0t2.5 0','none',j%4?'white':ink,.28,.38);
+  }
+ }
+
+
  for(const [i,d] of ['M74 195l12 -23 21 7 -7 15 -18 9Z','M722 397l15 -25 29 -9 -3 19 -23 7Z','M739 411l19 -12 7 11 -20 10Z','M347 500l17 -9 16 12 -21 7Z','M487 83l20 -18 17 11 -5 17 -22 4Z'].entries())path(g,d,1,'Islet '+(i+1));
  path(g,coast,1);
  const land=node('g',{'clip-path':'url(#foldCoast)'},g);
@@ -254,6 +297,7 @@ function islandMap(p){
   const hood=node('g',{transform:'translate('+x+' '+y+') rotate('+a+')'},land);
   const d='M'+[-w,-h*.55]+'L'+[-w*.7,-h]+' '+[w*.65,-h]+' '+[w,-h*.5]+' '+[w*.95,h*.7]+' '+[w*.6,h]+' '+[-w*.8,h*.93]+'Z';
   path(hood,d,8,name||'Village '+x);
+  if(illustrated)continue;
   let blocks='';
   for(let u=-w+3;u<w-5;u+=7)for(let v=-h+3;v<h-4;v+=6){
    if(Math.abs(u/w)+Math.abs(v/h)>1.4||Math.sin(u*35+v)> .85)continue;
@@ -271,9 +315,146 @@ function islandMap(p){
   node('path',{d,fill:'none',stroke:colour(1),'stroke-width':i<4?4:2.8,'pointer-events':'none'},land);
   path(land,d,7,'Road '+(i+1),i<4?2.3:1.4);
  });
+ if(illustrated){
+  // Keep rooftops clear of roads, parks, shorelines and other buildings.
+  let seed=4267;
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+  $('drawing').replaceChildren(svg);
+  const guides=node('g',{opacity:0},svg);
+  const centreline=roads.map(d=>node('path',{d,'stroke-width':7.2,stroke:ink},guides));
+  const sections=[
+   'M489 381Q500 353 531 351T564 366Q578 399 546 407T489 381Z',
+   'M503 360Q532 380 518 399L513 425',
+   'M551 351Q536 390 568 407','M512 390Q539 386 566 382',
+   'M503 411Q529 426 562 413','M528 403L540 433',
+   'M598 368L608 345 645 336 660 349 661 367 643 382 611 388Z',
+   'M615 343L625 362 617 387 608 413','M649 340L647 357 649 378 636 403',
+   'M603 378L647 369 661 367','M607 400L648 396 649 379'
+  ];
+  for(const d of ['M536 440L579 410','M626 411L662 398','M538 430L554 423','M635 404L655 401']){
+   centreline.push(node('path',{d,stroke:ink,'stroke-width':9},guides));
+  }
+  const blocked=[...land.children].filter(el=>el.tagName==='path'&&el.querySelector('title')?.textContent.match(/^(Park |Stream |River |Lake |Mirror |South Tarn)/));
+  const shore=node('path',{d:coast},guides),taken=[];
+  let probe=0;
+  function free(x,y,r){
+   // Candidate order and coast geometry are fixed across palettes and camera views.
+   const i=probe++;
+   return lotChecks[i]??(lotChecks[i]=checkLot(x,y,r));
+  }
+  function checkLot(x,y,r){
+   if(taken.some(([a,b,s])=>(a-x)**2+(b-y)**2<(s+r)**2))return false;
+   const point=new DOMPoint(x,y);
+   if(centreline.some(el=>el.isPointInStroke(point)))return false;
+   for(const [a,b] of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]){
+    const q=new DOMPoint(x+a,y+b);
+    if(!shore.isPointInFill(q)||blocked.some(el=>el.getAttribute('fill')==='none'?el.isPointInStroke(q):el.isPointInFill(q)))return false;
+   }
+   return true;
+  }
+  taken.push([669,361,12]);
+  const lanes=[];
+  for(const [x,y,w,h,a,name] of towns.slice(2)){
+   if(!name)continue;
+   sections.push('M'+(x-w)+' '+y+'q'+w+' '+(-h*.95)+' '+(2*w)+' 0q'+(-w)+' '+(h*1.2)+' '+(-2*w)+' 0Z');
+  }
+  for(const d of sections){
+   const el=node('path',{d,'stroke-width':4.8,stroke:ink},guides);
+   centreline.push(el);lanes.push(el);
+   ornament(land,d,'none',ink,2.35,.52);
+   ornament(land,d,'none',paper,2.05);
+   path(land,d,7,null,1.28,{opacity:.6});
+  }
+  // Small squares ringed by trees, a well and striped market stalls.
+  for(const [x,y,r] of [[536,375,7],[632,360,6],[173,269,4.5],[370,317,4],[503,182,4],[713,238,4]]){
+   taken.push([x,y,r]);
+   disk(land,x,y,r,colour(8),ink,.38);
+   disk(land,x,y,r-.9,paper,colour(7),.38);
+   disk(land,x,y,r*.34,colour(4),ink,.4);
+   disk(land,x-.25,y-.25,.62,paper);
+   if(r>5)for(let i=0;i<6;i++){
+    const market=group(land,'translate('+x+' '+y+') rotate('+(i*45+25)+')');
+    ornament(market,'M-1.45 -6h2.9v1.9h-2.9Z',colour(7),ink,.2);
+    ornament(market,'M-.7 -6v1.8M.6 -6v1.8','none',paper,.55);
+   }
+  }
+  const buildings=node('g',{},land);
+  function house(x,y,a,s,name){
+   const r=3.55*s;
+   if(!free(x,y,r))return;
+   taken.push([x,y,r]);const roof=stamp(buildings,'gable',x,y,a,s,9,(name||'Village')+' buildings');
+   const tint=Math.sin(x*34+y*22);
+   if(Math.abs(tint)>.6)ornament(group(buildings,roof.getAttribute('transform')),'M-3.2 -2h6.4v4h-6.4Z',tint>0?paper:ink,'none',0,.26);
+  }
+  for(const el of lanes){
+   const length=el.getTotalLength();
+   for(const side of [-1,1])for(let j=3;j<length;j+=5.3+random()*2.1){
+    const p=el.getPointAtLength(j),q=el.getPointAtLength(j+.3);
+    const a=Math.atan2(q.y-p.y,q.x-p.x),off=side*(4+random());
+    const x=p.x-Math.sin(a)*off,y=p.y+Math.cos(a)*off;
+    const town=towns.find(([u,v,w,h])=>Math.abs(x-u)<w+12&&Math.abs(y-v)<h+14);
+    if(town)house(x,y,a*180/Math.PI+(random()-.5)*9,.67+random()*.34,town[6]);
+   }
+  }
+  for(const [x,y,w,h,a,name] of towns){
+   const id=name||'Village '+x;
+   for(let j=0;j<w*h*.35;j++){
+    const u=(random()-.5)*1.96,v=(random()-.5)*1.94;
+    if(u*u+v*v<1)house(x+w*u,y+h*v,a+Math.floor(random()*2)*90+random()*18,.58+random()*.42,id);
+   }
+   for(let j=0;j<w*3;j++){
+    const u=x+(random()-.5)*w*2.45,v=y+(random()-.5)*h*2.55;
+    if(!free(u,v,1.55))continue;
+    taken.push([u,v,1.55]);stamp(land,'crown',u,v,random()*50,.54+random()*.5,2);
+   }
+  }
+  for(const [x,y] of [[520,372],[617,358],[470,345],[216,286],[701,239]]){
+   for(let i=0;i<15;i++)stamp(land,'crown',x+random()*13-6,y+random()*8-4,30,.55+random()*.35,2);
+  }
+  // Eastbank watch above the eastern approach.
+  const fort=group(land,'translate(669 361) rotate(18)');
+  const wall='M-9 -7H9V7H-9Z';
+  path(fort,wall,8,'Eastbank watch',0,{stroke:ink,'stroke-width':.6});
+  ornament(fort,wall,'none',paper,1.9);
+  ornament(fort,wall,'none',ink,1.5,.45).setAttribute('stroke-dasharray','.4 1.2');
+  for(const i of [-9,9])for(const j of [-7,7]){
+   disk(fort,i,j,2.55,paper,ink,.36);disk(fort,i,j,1.85,colour(9),ink,.25);disk(fort,i-.45,j-.5,.85,'white','none',0,.25);
+  }
+  stamp(fort,'gable',0,0,0,1.65,9,'Eastbank watch roofs');
+  // An orchard and hedgerows along the western approach.
+  for(let i=0;i<4;i++)for(let j=0;j<5;j++)stamp(land,'crown',479+i*4+j*.8,346+j*4-i,30,.87,2);
+  guides.remove();
+  // Timber wharves and their mooring posts.
+  function pier(x,y,a,len,w,name){
+   const dock=group(g,'translate('+x+' '+y+') rotate('+a+')');
+   ornament(dock,'M0 1H'+len,'none',ink,w+1.1,.35);
+   path(dock,'M0 0H'+len,7,name,w,{stroke:colour(7,name),'stroke-linecap':'square'});
+   for(let i=0;i<=len;i+=.92){
+    ornament(dock,'M'+i+' '+(-w/2)+'v'+w,'none',ink,.17,.85);
+    if(Math.round(i/.92)%5===0)for(const side of [-1,1])disk(dock,i,side*w/2,.45,paper,ink,.2);
+   }
+  }
+  pier(554,419,62,21,3.5,'Lumen quay');pier(561,415,68,16,2,'Lumen quay');
+  pier(540,430,87,18,2.8,'Lumen quay');pier(535,448,-2,11,2,'Lumen quay');
+  pier(609,410,98,24,3.2,'Eastbank quay');pier(607,426,1,10,2.3,'Eastbank quay');
+  pier(636,397,63,28,3.3,'Eastbank quay');pier(647,396,55,23,2.2,'Eastbank quay');
+  pier(114,261,182,30,3,'Westhaven quay');
+  pier(583,367,-9,13,4,'Wren bridge');
+  for(const [x,y,a,s] of [[553,451,66,.8],[575,434,58,.77],[618,421,6,.8],[661,419,54,.8],[594,444,-24,1.4],[631,437,138,1.1],[578,455,-38,.8],[83,267,12,1]])stamp(g,'cutter',x,y,a,s,9,'Harbour boats');
+  for(const [x,y] of [[616,451],[667,408],[99,253]]){
+   disk(g,x,y,4.5,colour(1),ink,.4);
+   disk(g,x+.65,y+1,3,ink,'none',0,.42);
+   disk(g,x,y,3.1,colour(8),ink,.3);
+   disk(g,x,y,2.35,colour(9),ink,.3);
+   disk(g,x,y,1.25,paper,ink,.2);
+   ornament(g,'M'+x+' '+y+'v-6l4 1.3 -4 1.5Z',colour(7),ink,.2);
+  }
+ }
+
+
  if($('placeLabels').checked){
   for(const [x,y,w,h,a,name] of towns)if(name){
-   bind(node('text',{x,y:y-h-7,fill:colour(11),stroke:colour(1),'stroke-width':3,'paint-order':'stroke','text-anchor':'middle','font-family':'Georgia,serif','font-weight':'bold','font-size':w>35?17:w>18?13:10},g,name),11);
+   bind(node('text',{x,y:y-h-7,fill:colour(11),stroke:colour(1),'stroke-width':3,'paint-order':'stroke','text-anchor':'middle','font-family':'Georgia,serif','font-weight':'bold','font-size':port?6:w>35?17:w>18?13:10},g,name),11);
   }
   for(const [x,y,name] of [[264,146,'Mt Finch'],[376,124,'Alder Mountain']]){
    const size=topo?8:10;
@@ -287,8 +468,21 @@ function islandMap(p){
  if(scene!==islandScenes[0]&&!topo)node('rect',{x:16,y:470,width:182,height:59,rx:5,fill:colour(1),opacity:.93},svg);
  node('text',{x:27,y:502,fill:colour(11),'font-family':'Georgia,serif','font-size':24},caption,'Fold Island');
  node('text',{x:29,y:519,fill:colour(11),'font-family':'sans-serif','font-size':9,'letter-spacing':2},caption,scene[0].toUpperCase());
+ if(illustrated){
+  const rose=group(svg,'translate(853 54)');
+  disk(rose,0,0,22,paper,ink,1,.94);
+  disk(rose,0,0,17,paper,ink,.65);
+  for(let k=0;k<8;k++){
+   const point=group(rose,'rotate('+k*45+')'),r=k%2?13:25;
+   ornament(point,'M-3 0L0 -'+r+'L3 0Z',paper,ink,.8);
+   ornament(point,'M0 0L0 -'+r+'L3 0Z',k?ink:colour(7));
+  }
+  disk(rose,0,0,3.5,colour(7),ink,.9);
+  node('text',{x:0,y:-29,fill:ink,stroke:paper,'paint-order':'stroke','stroke-width':2,'font-weight':'bold','font-family':'Georgia,serif','font-size':13,'text-anchor':'middle'},rose,'N');
+ }else{
  node('path',{d:'M858 47l-8 21 8 -5 8 5Z',fill:colour(11)},svg);
  node('text',{x:858,y:41,fill:colour(11),'font-size':12,'text-anchor':'middle'},svg,'N');
+ }
  $('drawing').replaceChildren(svg);$('key').replaceChildren();
  legend=islandRoles.map((k,i)=>[colour(i),k]);
  for(const [id,j] of exceptions)legend.push([c[j],id]);
