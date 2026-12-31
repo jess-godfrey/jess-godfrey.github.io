@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="Build palettes from photos, style geographic data and export maps and GIS colours."><link rel="icon" href="fold.svg">
-<meta name="color-scheme" content="light dark"><title>Colour and Cartography Studio · v3.8</title>
-<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="atlas.css?v=38">
-<link rel="stylesheet" href="art.css?v=38"></head>
+<meta name="color-scheme" content="light dark"><title>Colour and Cartography Studio · v3.9</title>
+<link rel="stylesheet" href="studio.css"><link rel="stylesheet" href="atlas.css?v=39">
+<link rel="stylesheet" href="art.css?v=39"></head>
 <body>
 <a href="#workspace" class="skip-link">Skip to palette editor</a>
 <header class="topbar">
@@ -129,7 +129,7 @@
    </aside>
   </div>
   <section class="legend-layout" id="legendLab" hidden><aside class="panel legend-controls"><h2>Build your legend</h2><p class="small-note">Uses the current palette. Return to its tab to edit the colours.</p><label for="legendTitle">Title</label><input id="legendTitle" value="Resource potential" maxlength="100"><label for="legendSubtitle">Subtitle / units</label><input id="legendSubtitle" value="Relative index" maxlength="100"><div class="two-inputs"><div><label for="legendMin">Minimum</label><input id="legendMin" type="number" value="0"></div><div><label for="legendMax">Maximum</label><input id="legendMax" type="number" value="100"></div></div><label for="legendStyle">Style</label><select id="legendStyle"><option value="classed">Classed</option><option value="continuous">Continuous</option></select><label for="legendOrientation">Layout</label><select id="legendOrientation"><option value="horizontal">Horizontal</option><option value="vertical">Vertical</option></select><label for="legendLabels">Class labels (one per line)</label><textarea id="legendLabels" rows="4" placeholder="Optional: one label per class"></textarea><label for="legendX">X axis label (bivariate)</label><input id="legendX" value="Resource potential" maxlength="80"><label for="legendY">Y axis label (bivariate)</label><input id="legendY" value="Grid access" maxlength="80"><label for="legendInk">Text colour</label><select id="legendInk"><option value="#212529">Shadow Grey</option><option value="#F8F9FA">Bright Snow</option></select><div class="legend-buttons"><button id="downloadSvg" class="button primary">Download SVG</button><button id="downloadPng" class="button secondary">Download PNG</button></div><p class="small-note">Transparent background · PNG at 3× resolution</p></aside><div class="panel legend-canvas"><div class="section-top"><h2>Legend preview</h2><span class="tag" id="legendModeTag">Sequential</span></div><div id="legendPreview" class="checkerboard"></div><p class="small-note">Ready to place in a map layout, report or presentation.</p></div></section>
-  <footer class="workspace-footer"><span>Colour and Cartography Studio <span class="footer-version">v3.8</span></span><span>Jess Godfrey<span class="footer-dot">·</span><button id="creditsBtn" class="quiet">Sources & credits</button></span><span id="storageStatus">Work stays in this browser</span></footer>
+  <footer class="workspace-footer"><span>Colour and Cartography Studio <span class="footer-version">v3.9</span></span><span>Jess Godfrey<span class="footer-dot">·</span><button id="creditsBtn" class="quiet">Sources & credits</button></span><span id="storageStatus">Work stays in this browser</span></footer>
  </main>
 </div>
 <dialog id="exportDialog"><div class="dialog-header"><div><span class="eyebrow">TAKE YOUR COLOURS WITH YOU</span><h2>Export palette</h2></div><button class="icon-button" data-close="exportDialog" aria-label="Close export dialog">×</button></div><div class="export-summary" id="exportSummary"></div><label for="exportFormat">Format</label><select id="exportFormat"><option value="hex">HEX list</option><option value="csv">CSV · colours & lightness</option><option value="python">Python · Matplotlib</option><option value="r">R · ggplot2 / biscale</option><option value="css">CSS</option><option value="qgis">QGIS style · XML</option><option value="stylx">ArcGIS Pro style · STYLX</option><option value="clr">ArcGIS Pro raster · CLR</option><option value="arcpy">ArcGIS Pro features · ArcPy</option><option value="gdal">GDAL colour relief · TXT</option><option value="cpt">GMT palette · CPT</option><option value="rustgis">RustGIS · RGISRAMP</option><option value="json">Palette project · JSON</option></select><p class="small-note" id="exportHint"></p><div class="two-inputs" id="exportRange"><div><label for="dataMin">Data minimum</label><input id="dataMin" type="number" value="0"></div><div><label for="dataMax">Data maximum</label><input id="dataMax" type="number" value="100"></div></div><pre id="exportCode" tabindex="0"></pre><div class="dialog-actions"><button class="button secondary" id="copyExport">Copy text</button><button class="button secondary" id="shareBtn">Copy palette link</button><button class="button primary" id="downloadExport">Download file</button></div></dialog>
@@ -154,19 +154,24 @@
 <label>Pick from a palette<select id="buildSource"></select></label>
 <div id="buildChips"></div>
 <div id="buildMix"><label>Picker<input id="buildPicker" type="color"></label>
-<label>HEX<input id="buildHex" maxlength="7" spellcheck="false"></label>
+<label>HEX<input id="buildHex" maxlength="9" spellcheck="false"></label>
 <label>R<input type="number" min="0" max="255" id="buildR"></label>
 <label>G<input type="number" min="0" max="255" id="buildG"></label>
 <label>B<input type="number" min="0" max="255" id="buildB"></label></div>
+<div class="transControls">
+<div class="alphaGrid"><span id="alphaSample"><i></i></span><label for="buildTransparency">Transparency <output id="alphaValue" for="buildTransparency">0%</output></label>
+<input id="buildTransparency" type="range" min="0" max="100" value="0"></div>
+<button class="button secondary" id="alphaAll">Apply to all</button></div>
 <div class="mixActions"><button class="button secondary" id="buildDrop">Eyedropper</button><input id="buildLabel" maxlength="80" aria-label="Colour name" placeholder="Colour name"><button class="button primary" id="buildAdd">Add colour</button></div>
 <p class="small-note" role="status" id="buildHint"></p>
+<div class="draftTools"><strong>Palette preview</strong><button class="quiet" id="buildReverse">⇄ Reverse palette</button></div>
 <div id="buildStrip"></div><div id="buildRows"></div>
 <div class="dialog-actions"><button class="quiet" id="buildClear">Clear draft</button><button class="button primary" id="buildUse" disabled>Use palette</button></div>
 </dialog>
 <dialog id="saveDialog"><div class="dialog-header"><h2>Save palette</h2><button class="icon-button" data-close="saveDialog" aria-label="Close save dialog">×</button></div><label for="saveName">Name</label><input id="saveName" maxlength="100"><label><input id="alsoFold" type="checkbox"> Also add as a Fold Style</label><p class="small-note">Saved on this browser. Download a palette project (JSON) for a portable backup.</p><div class="dialog-actions"><button id="confirmSave" class="button primary">Save to My palettes</button></div></dialog>
 <dialog id="aboutDialog"><div class="dialog-header"><h2>Made for your maps.</h2><button class="icon-button" data-close="aboutDialog" aria-label="Close about dialog">×</button></div><div id="aboutContent"></div></dialog>
 <div id="toast" role="status" aria-live="polite"></div>
-<script src="sql-wasm-inline-1.17.0.js"></script><script src="palettes.js"></script><script src="engine.js?v=22"></script><script src="palette-import.js?v=22"></script><script src="stylx.js?v=22"></script><script src="fold-library.js?v=38"></script><script src="area-templates.js?v=38"></script><script src="studio.js?v=38"></script><script src="atlas.js?v=38"></script><script src="geography.js"></script><script src="LercDecode.min.js"></script><script src="au-places.js"></script><script src="art.js?v=38"></script>
+<script src="sql-wasm-inline-1.17.0.js"></script><script src="palettes.js"></script><script src="engine.js?v=39"></script><script src="palette-import.js?v=39"></script><script src="stylx.js?v=39"></script><script src="fold-library.js?v=39"></script><script src="area-templates.js?v=39"></script><script src="studio.js?v=39"></script><script src="atlas.js?v=39"></script><script src="geography.js"></script><script src="LercDecode.min.js"></script><script src="au-places.js"></script><script src="art.js?v=39"></script>
 </body></html>
 
 

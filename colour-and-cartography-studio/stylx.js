@@ -1,4 +1,4 @@
-﻿/* Colour and Cartography Studio v2.0 — ArcGIS Pro colour style writer.
+/* Colour and Cartography Studio v2.0 — ArcGIS Pro colour style writer.
    Schema compatibility: ArcGIS Pro .stylx SQLite tables; CIM objects follow Esri/cim-spec.
    SQLite is supplied by the embedded MIT-licensed sql.js runtime, initialised on first download. */
 (function(root){
@@ -16,7 +16,7 @@ CREATE INDEX BINARIES_ID ON BINARIES(ID); CREATE INDEX BINARIES_MD5 ON BINARIES(
 const META=[['version','1.0'],['cim_version','3.1.0'],['build','41833'],['content','json'],['colorModel','RGB'],['RGBColorProfile','sRGB IEC61966-2.1'],['CMYKColorProfile','U.S. Web Coated (SWOP) v2']];
 const CLASSES=['Color','Color Scheme','Point Symbol','Line Symbol','Polygon Symbol','Text Symbol','North Arrow','Scale Bar','Standard Label Placement','Maplex Label Placement','Grid','Mesh Symbol','Legend','Table Frame','Map Surround'];
 const colorSpace=()=>({type:'CIMICCColorSpace',url:'Default RGB'});
-function rgbColor(hex){if(typeof hex!=='string'||!/^#[0-9A-F]{6}$/i.test(hex))throw Error('A style colour must be #RRGGBB.');return {type:'CIMRGBColor',colorSpace:colorSpace(),values:[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).concat(100)};}
+function rgbColor(hex){if(typeof hex!=='string'||!/^#[0-9A-F]{6}(?:[0-9A-F]{2})?$/i.test(hex))throw Error('A style colour must be #RRGGBB.');return {type:'CIMRGBColor',colorSpace:colorSpace(),values:[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)).concat(hex.length===9?Math.round(parseInt(hex.slice(7),16)*100/255):100)};}
 function fixed(colours,bivariate=false){return {type:'CIMFixedColorRamp',colorSpace:colorSpace(),colors:colours.map(rgbColor),arrangement:bivariate?'Bivariate':'Default'};}
 function continuous(samples){
  if(!Array.isArray(samples)||samples.length<2||samples.length>21)throw Error('A continuous style requires 2–21 samples (up to 20 segments).');

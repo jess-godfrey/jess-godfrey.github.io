@@ -243,3 +243,18 @@
  #builder .mixActions button{font-size:12px;padding:8px}
  #builder .mixActions input{flex-basis:95px;font-size:13px;padding:5px}
 }
+
+#alphaSample,#buildStrip,#buildChips{background:repeating-conic-gradient(#ced6d6 0 25%,#fff 0 50%) 0 0/14px 14px}
+#alphaSample{grid-row:span 2;width:46px;height:46px;overflow:hidden;border-radius:7px}
+#alphaSample i{display:block;height:100%}
+.alphaGrid{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;flex:1;min-width:0}
+#builder .alphaGrid label{display:flex;justify-content:space-between;margin:0}
+#builder input[type=range]{height:20px;accent-color:var(--accent);margin:0;padding:0;cursor:pointer}
+#builder .draftTools,#builder .transControls{display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:13px;margin:8px 0 16px}
+#builder .draftTools{margin-bottom:8px}
+#builder button:disabled{opacity:.45;cursor:default}
+#builder .colour-entry{flex-wrap:wrap}
+#builder .rowTransparency{flex-basis:100%;display:flex;align-items:center;gap:8px;margin:0 4px 3px;font-size:12px}
+.rowTransparency output{min-width:4ch;text-align:right}
+#builder .colour-entry code{font-size:11px}
+@media(max-width:420px){#builder .transControls{flex-wrap:wrap}#builder .alphaGrid{flex-basis:100%}#builder .transControls button{width:100%;padding:5px}#builder .colour-entry input[type=text],#builder .colour-entry input:not([type]){flex-basis:100%;order:1}#builder .rowTransparency{order:2}}

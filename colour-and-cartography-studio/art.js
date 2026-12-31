@@ -79,8 +79,8 @@ function showRoles(){
   row.className='layerRow';btn.type='button';btn.textContent=name;btn.setAttribute('aria-pressed',activeRole===i);
   const code=document.createElement('code');code.textContent=v[i];btn.append(code);
   btn.onclick=()=>{activeRole=i;showRoles()};
-  dot.type='color';dot.value=v[i];dot.setAttribute('aria-label','Custom '+name.toLowerCase()+' colour');
-  dot.oninput=()=>{enableLayer(i);overrides[i]=dot.value.toUpperCase();code.textContent=overrides[i];redraw()};
+  dot.type='color';dot.value=v[i].slice(0,7);dot.setAttribute('aria-label','Custom '+name.toLowerCase()+' colour');
+  dot.oninput=()=>{enableLayer(i);overrides[i]=dot.value.toUpperCase()+v[i].slice(7);code.textContent=overrides[i];redraw()};
   dot.onchange=()=>{activeRole=i;showRoles()};
   row.append(btn,dot);$('layerRoles').append(row);
  });
@@ -214,7 +214,7 @@ const notice=t=>setText('designNotice',t);
 function checkDesign(raw){
  if(!raw||raw.version!==1||typeof raw.name!=='string'||!raw.name.trim()||!Number.isInteger(raw.kind)||!kinds[raw.kind])throw Error('Choose a Map Art style file.');
  const colours=v=>{
-  if(!Array.isArray(v)||v.length<2||v.length>40||v.some(h=>typeof h!=='string'||!/^#[0-9a-f]{6}$/i.test(h)))throw Error('Invalid style colours.');
+  if(!Array.isArray(v)||v.length<2||v.length>40||v.some(h=>typeof h!=='string'||!/^#[0-9a-f]{6}(?:[0-9a-f]{2})?$/i.test(h)))throw Error('Invalid style colours.');
   return v.slice();
  };
  const values=colours(raw.palette.values),layers=colours(raw.layers);
@@ -925,7 +925,7 @@ function draw(full=false){
  if(!mode)paintStreets();else if(mode===1)paintRidges();else paintRegion();
  g.restore();
  if(checked('vignette')){
-  const grad=g.createLinearGradient(0,originY,0,originY+H);grad.addColorStop(0,paper);grad.addColorStop(.18,paper+'00');grad.addColorStop(.8,paper+'00');grad.addColorStop(1,paper);g.fillStyle=grad;g.fillRect(originX,originY,W,H);
+  const grad=g.createLinearGradient(0,originY,0,originY+H);grad.addColorStop(0,paper);grad.addColorStop(.18,paper.slice(0,7)+'00');grad.addColorStop(.8,paper.slice(0,7)+'00');grad.addColorStop(1,paper);g.fillStyle=grad;g.fillRect(originX,originY,W,H);
  }
  g.fillStyle=ink;g.textAlign='center';
  const hydro=mode===2&&basins&&idx('riverView')>=2,pop=mode===3&&grid;
@@ -934,12 +934,12 @@ function draw(full=false){
   if(fullPage){
    const top=layout===3,reach=Math.max(local?230:180,height*num('fadeReach')/100);
    const fade=g.createLinearGradient(0,top?0:height,0,top?reach:height-reach);
-   fade.addColorStop(0,paper);fade.addColorStop(.43,paper);fade.addColorStop(1,paper+'00');
+   fade.addColorStop(0,paper);fade.addColorStop(.43,paper);fade.addColorStop(1,paper.slice(0,7)+'00');
    g.save();g.globalAlpha=num('fadeOpacity')/100;g.fillStyle=fade;g.fillRect(0,0,width,height);g.restore();
   }
   const face=idx('fontArt');
   if(layout===2&&!fullPage){
-   g.fillStyle=layout===2?ink:paper+'ec';g.fillRect(padding,base-66-(local?44:0),W,145+(local?44:0));
+   g.fillStyle=layout===2?ink:ColourEngine.withAlpha(paper,ColourEngine.alpha(paper)*236/255);g.fillRect(padding,base-66-(local?44:0),W,145+(local?44:0));
    g.fillStyle=layout===2?paper:ink;
   }
   if(layout===3)g.textAlign='left';

@@ -1,4 +1,4 @@
-﻿/* Colour and Cartography Studio v2.2 — validated, order-preserving HEX import. */
+/* Colour and Cartography Studio v2.2 — validated, order-preserving HEX import. */
 (function(root){
 'use strict';
 function parseHexList(text,normalise){
@@ -8,7 +8,7 @@ function parseHexList(text,normalise){
  const tokens=value.split(/[\s,;]+/).filter(Boolean);
  if(tokens.length<2)throw Error('A palette needs at least two HEX colours.');
  if(tokens.length>40)throw Error('Import up to 40 colours at a time.');
- return tokens.map((token,i)=>{const match=token.match(/^(["'])(.*)\1$/);if(match)token=match[2];try{return normalise(token);}catch{throw Error(`Colour ${i+1} (${token.slice(0,24)}) is invalid. Use #RGB or #RRGGBB; alpha values are not supported.`);}});
+ return tokens.map((token,i)=>{const match=token.match(/^(["'])(.*)\1$/);if(match)token=match[2];try{return normalise(token);}catch{throw Error(`Colour ${i+1} (${token.slice(0,24)}) is invalid. Use #RGB, #RRGGBB or #RRGGBBAA.`);}});
 }
 function entries(text,engine){
  if(typeof text!=='string'||text.length>10000)throw Error('Paste up to 10,000 characters.');
@@ -26,7 +26,7 @@ function entries(text,engine){
   const header=/^(?:(?:colou?r\s+)?name|colou?r)[\s,;]+#?hex(?:\s+(?:code|value))?$/i;
   if(lines.length&&[lines[0],lines[0].split(/[\t,;]/).reverse().join(' ')].some(h=>header.test(h.replace(/"/g,''))))lines.shift();
   const unquote=s=>s.trim().replace(/^(["'])(.*)\1$/,'$2').replaceAll('""','"');
-  const hex=s=>/^#?(?:[a-f\d]{3}|[a-f\d]{6})$/i.test(unquote(s));
+  const hex=s=>/^#?(?:[a-f\d]{3}|[a-f\d]{6}|[a-f0-9]{8})$/i.test(unquote(s));
   // Preserve the original multi-value list syntax when every token is HEX.
   if(!lines.length||raw.startsWith('[')||lines.every(l=>l.split(/[\s,;]+/).filter(Boolean).every(hex))){
    const colours=parseHexList(raw.startsWith('[')?raw:lines.join('\n'),engine.normalise);
@@ -34,9 +34,9 @@ function entries(text,engine){
   }
   rows=lines.map((line,i)=>{
    if(hex(line))return ['',unquote(line)];
-   const pair=line.match(/^(.+?)(?:\s*[\t,;:=]\s*|\s+)(["']?#?(?:[\da-f]{3}|[\da-f]{6})["']?)$/i);
+   const pair=line.match(/^(.+?)(?:\s*[\t,;:=]\s*|\s+)(["']?#?(?:[\da-f]{3}|[\da-f]{6}|[a-f0-9]{8})["']?)$/i);
    if(pair)return [unquote(pair[1]),unquote(pair[2])];
-   const rev=line.match(/^(["']?#?(?:[\da-f]{3}|[\da-f]{6})["']?)(?:\s*[\t,;:=]\s*|\s+)(.+)$/i);
+   const rev=line.match(/^(["']?#?(?:[\da-f]{3}|[\da-f]{6}|[a-f0-9]{8})["']?)(?:\s*[\t,;:=]\s*|\s+)(.+)$/i);
    if(rev)return [unquote(rev[2]),unquote(rev[1])];
    throw Error('Check row '+(i+1)+'. Try Ink Black #001219 or paste a HEX code on its own.');
   });

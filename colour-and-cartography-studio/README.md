@@ -73,3 +73,9 @@ In City streets or Ridgelines, load your location and width, frame the poster an
 Find saved posters under Area templates for their map type or select one in My map styles. Apply restores the poster. Apply design to current location keeps your existing view and text. Custom online locations reload tiles when opened, so they need a connection and may change over time. Templates do not include imported map layers.
 
 Choose Publish styles to GitHub and tick only the items to share. Review the coordinates, lettering and exact JSON before opening the draft or uploading. These details will be public in the repository history. After committing and waiting for GitHub Pages to rebuild, use Refresh public styles. Shared templates appear under Published templates in Area templates.
+
+## Transparency and reversal
+
+In Create palette, set Transparency before adding a colour or adjust the slider under any existing swatch. Zero means opaque and 100% means invisible. Apply to all copies the current transparency across the draft. Reverse palette flips the order and keeps each name and transparency with its colour.
+
+Transparent colours use #RRGGBBAA. The last byte represents opacity from 00 to FF. Use project JSON for a lossless backup. RGB-only CLR and CPT exports omit transparency. In Map Studio the layer opacity also affects the final appearance.
