@@ -79,3 +79,11 @@ Choose Publish styles to GitHub and tick only the items to share. Review the coo
 In Create palette, set Transparency before adding a colour or adjust the slider under any existing swatch. Zero means opaque and 100% means invisible. Apply to all copies the current transparency across the draft. Reverse palette flips the order and keeps each name and transparency with its colour.
 
 Transparent colours use #RRGGBBAA. The last byte represents opacity from 00 to FF. Use project JSON for a lossless backup. RGB-only CLR and CPT exports omit transparency. In Map Studio the layer opacity also affects the final appearance.
+
+## Fold Island
+
+Open Map studio to explore a fictional island offline. The Map view menu switches between the full island, highland contours, river valley, harbour city and lake district. Use Palette to try the current workbench colours, a saved palette, or any collection. The Fold Island preset starts with a separate colour for each feature type.
+
+Select a feature type and then a swatch to recolour it. Click a particular lake, forest, park or settlement on the map to override it individually. Remove override returns it to its group. Pan and zoom to compare layers. Highland contours use the palette in sequence for elevation bands. Changing palettes or resetting colours clears overrides. Edits last for this session.
+
+Export a PNG or SVG with the key. The illustration has no real geographical coordinates. Styled GeoJSON remains available for imported maps and the original terrain sample.
